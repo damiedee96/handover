@@ -1,0 +1,79 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm run test
+
+      - name: Validate public contract configuration
+        run: |
+          [[ "$VITE_ESCROW_CONTRACT_ID" =~ ^C[A-Z2-7]{55}$ ]]
+          [[ "$VITE_TOKEN_CONTRACT_ID" =~ ^C[A-Z2-7]{55}$ ]]
+        env:
+          VITE_ESCROW_CONTRACT_ID: ${{ vars.VITE_ESCROW_CONTRACT_ID }}
+          VITE_TOKEN_CONTRACT_ID: ${{ vars.VITE_TOKEN_CONTRACT_ID }}
+
+      - name: Build Testnet app
+        run: npm run build -- --base=/handover/
+        env:
+          VITE_STELLAR_NETWORK: TESTNET
+          VITE_RPC_URL: https://soroban-testnet.stellar.org
+          VITE_ESCROW_CONTRACT_ID: ${{ vars.VITE_ESCROW_CONTRACT_ID }}
+          VITE_TOKEN_CONTRACT_ID: ${{ vars.VITE_TOKEN_CONTRACT_ID }}
+
+      - name: Add SPA fallback
+        run: cp dist/index.html dist/404.html
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

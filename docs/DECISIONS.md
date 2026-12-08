@@ -12,15 +12,24 @@
 
 | Dependency | Pinned version | Reason |
 |---|---|---|
-| `vite` | `6.4.5` | Development server and static production bundler for the React app. |
+| `vite` | `8.4.2` | Development server and static production bundler for the React app. |
+| `@vitejs/plugin-react` | `6.3.1` | React transform and development integration for Vite. |
 | `react` / `react-dom` | `19.1.8` | Component rendering and browser UI state. |
-| `react-router-dom` | `6.30.1` | Client-side routing between the app's pages. |
+| `react-router-dom` | `7.18.7` | Client-side routing between the app's pages. |
 | `qrcode.react` | `4.2.0` | Renders recipient and courier share links as QR codes. |
-| `@stellar/stellar-sdk` | `13.2.0` | Builds and simulates Soroban transactions and decodes contract values. |
+| `@stellar/stellar-sdk` | `17.5.0` | Builds and simulates Soroban transactions and decodes contract values. |
 | `@stellar/freighter-api` | `6.0.1` | Requests wallet access and delegates transaction signing to Freighter. |
 | `typescript` | `5.8.3` | Type checking for the frontend source. |
+| `vitest` | `5.1.2` | Runs the frontend unit and component tests. |
+| `jsdom` | `31.0.1` | Provides the DOM environment used by component tests. |
 
 The web dependency versions are exact in `web/package.json` and recorded in `web/package-lock.json`. The contract's exact resolved dependency versions are recorded in `Cargo.lock`. These files, rather than machine-specific caches, define the build inputs.
+
+## Dependency audit and bundle size
+
+On 2026-12-08, both `npm audit --omit=dev` and full `npm audit` reported zero vulnerabilities. There are no remaining audit findings to list.
+
+Vite 8 uses Rolldown's `build.rolldownOptions.output.codeSplitting` configuration to group the Stellar SDK and its dependencies. The verified production build emitted a largest JavaScript chunk of 397.76 kB and a main chunk of 274.58 kB. No chunk exceeded Vite's 500 kB warning threshold. The bundle was also exercised in a browser: the Status page queried Testnet delivery 0 and rendered its event timeline. A smaller max-size split had failed at Stellar XDR schema initialization, so that configuration was discarded.
 
 ## Security choices
 
@@ -28,6 +37,7 @@ The web dependency versions are exact in `web/package.json` and recorded in `web
 - The web app does not request, store, or transmit wallet secret keys. Freighter signs transactions.
 - The project is Testnet-only and rejects a configured non-Testnet network.
 - The contract accepts a token contract address. Users must trust that token contract to follow the expected token interface and transfer semantics.
+- The contract has not had an independent security audit. Testnet use is not evidence of Mainnet readiness.
 
 ## Numeric precision
 

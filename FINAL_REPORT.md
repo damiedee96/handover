@@ -1,32 +1,12 @@
-# Handover repository completion report
+# Handover completion report
 
-All five requested phases are implemented in the local repository. No Testnet deployment was performed, no issue drafts were posted, and no push was made.
+Status as of 2026-12-08. Repository: [`https://github.com/damiedee96/handover`](https://github.com/damiedee96/handover). Verified Testnet contract: [`CBO4KRO3PZITZRJZRUWFFFVUN2JU3DKQDCVPF5HX4Y2RXOHB6VBJHCXZ`](https://stellar.expert/explorer/testnet/contract/CBO4KRO3PZITZRJZRUWFFFVUN2JU3DKQDCVPF5HX4Y2RXOHB6VBJHCXZ). Live app URL: none; GitHub Pages is not configured. Posted issue count: 20, numbered #1–#20.
 
-## Completed work
+## 1. Merge phase branches and run checks — done locally; push not done
 
-Phase 1 corrected the README lifecycle and recipient-signature description, added a four-step Mermaid diagram, honest Testnet-only status, CI badge, changelog, dependency rationale, and advisory naming. The former secret-related file, CSS, imports, and tests use share terminology. `Cargo.lock` is tracked.
+The five phase branches are incorporated on local `main` in the requested order: `docs/honesty-and-naming` (`d94f50a`), `feat/contract-hardening` (`708a555`), `feat/web-status-wallet` (`9af81f7`), `feat/deployment-readiness` (`039ef0b`), and `feat/contributor-materials` (`211d15e`). The follow-up report commit is `0ffb8aa`. The history is linear and `main` is six commits ahead of `origin/main`. Follow-up code and documentation edits remain uncommitted.
 
-Phase 2 hardened the contract. It rejects duplicate parties, reports overflow and expired pickup or receipt attempts with dedicated errors, reserves discriminant 6, supports sender cancellation while `Created`, emits cancellation events, and keeps persistent storage through expiry plus a refund margin. `extend_ttl` is public. Tests cover authorization, expiry, TTL, cancellation, and balance conservation.
-
-Phase 3 added human-readable contract errors, an RPC event timeline, approximate expiry dates, sender cancellation and storage-extension actions, and a Freighter Testnet-passphrase warning and signing guard. Responsive layouts and visible focus styles were checked. Browser screenshots covered the home page at 1365×900 and the home and status lookup pages at 375×812. The layout showed no horizontal overflow; navigation wrapped to a second row and content cards stacked. A loaded delivery timeline was not visually tested because no deployment ID exists. No automated WCAG or screen-reader audit was run.
-
-Phase 4 added executable Testnet deployment and CLI helper scripts, static-hosting instructions, a threat model, and a roadmap that reflects the current implementation. The helper scripts were syntax-checked and exercised with mocked `stellar` and `rustup` commands. These tests made no network calls.
-
-Phase 5 rewrote contributor guidance, added bug and feature issue forms, a pull-request template, six label descriptions, and exactly twenty Markdown issue drafts. The draft difficulty split is eight trivial, eight medium, and four high. The drafts are local suggestions for the maintainer to post manually.
-
-The phase commits are local and separate:
-
-- Phase 1, `docs/honesty-and-naming`: `d94f50a` — `docs: correct project flow and advisory naming`
-- Phase 2, `feat/contract-hardening`: `708a555` — `fix(contract): harden escrow lifecycle and storage`
-- Phase 3, `feat/web-status-wallet`: `9af81f7` — `feat(web): add delivery status and wallet safeguards`
-- Phase 4, `feat/deployment-readiness`: `039ef0b` — `feat(deploy): add testnet scripts and deployment docs`
-- Phase 5, `feat/contributor-materials`: `211d15e` — `docs(contributors): add contributor guide and issue drafts`
-
-Commits were made with the requested Git author configuration. No co-author trailer was added.
-
-## Verification commands and results
-
-Rust checks passed:
+Rust commands run on `main`:
 
 ```sh
 cargo fmt --check
@@ -34,59 +14,87 @@ cargo clippy -- -D warnings
 cargo test
 ```
 
-`cargo test` passed all 43 tests. Doc-tests also passed with zero tests.
+All 43 Rust tests and doc-tests passed. The Wasm build command also passed, as recorded in step 2. Web checks passed as recorded in step 5. No new commit or push was made because the author instructions conflict: the configured identity is `damiedee96` / `mdee19999@gm`, while a later instruction contains the literal placeholders `[MY NAME]` and `[MY GITHUB EMAIL]`. The exact author name and email must be confirmed before any new commit or push.
 
-Web checks passed from `web/`:
+## 2. Install Stellar CLI, add Wasm target, and build — done
+
+`cargo install --locked stellar-cli` was attempted, but the Cargo install was still downloading after about ten minutes. Stellar CLI 30.0.1 was installed from the official release binary instead. The Rust target was installed with `rustup target add wasm32v1-none`.
+
+The exact verified build command was:
+
+```sh
+stellar contract build --package handover-escrow --locked
+```
+
+It produced `target/wasm32v1-none/release/handover_escrow.wasm`, 10,639 bytes, SHA-256 `1e12c82db16140170ad473cc17b0fa6ccac7f88959f9a3da2bd7d33d8e5cf67e`. The final verification also ran `sha256sum target/wasm32v1-none/release/handover_escrow.wasm`.
+
+## 3. Fund identities, use native XLM SAC, and deploy — done
+
+Four funded Testnet identities were created: `handover-sender`, `handover-courier`, `handover-recipient`, and `handover-sender2`. The native XLM SAC was derived with `stellar contract id asset --asset native --network testnet`; its ID is `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`.
+
+The deployed contract ID is `CBO4KRO3PZITZRJZRUWFFFVUN2JU3DKQDCVPF5HX4Y2RXOHB6VBJHCXZ`. The Wasm installation and contract deployment hashes, ledgers, and Stellar Expert links are in [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md). The deployment transaction results were verified on Horizon. The deployment's exact interactive shell invocation is not retained in the command log, so this report does not claim a reconstructed command line. The repository deployment helper's documented invocation is in `docs/DEPLOYMENTS.md`.
+
+## 4. Test lifecycle transactions and negative cases — done
+
+Nine successful lifecycle transactions were verified on Horizon: three for delivery 0 (`Completed`), two for delivery 1 (`Cancelled`), two for delivery 2 (`Refunded` after expiry ledger 6149438), and two for delivery 3 (`PickedUp`). The recipient-authorized receipt and cancellation/refund outcomes were read back from the contract.
+
+The exact readback command run after deployment was:
+
+```sh
+for id in 0 1 2 3; do
+  STELLAR_IDENTITY=handover-sender scripts/handover-cli.sh inspect "$id"
+done
+```
+
+A courier's `confirm_receipt` simulation failed because recipient authorization was absent. A duplicate-party create simulation failed with contract error `#9` (`DuplicateParty`). Neither negative case submitted a transaction, so neither has a transaction hash. All successful hashes and outcomes are in [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md).
+
+## 5. Fix npm audit and split the SDK bundle — done
+
+Both `npm audit --omit=dev` and full `npm audit` reported zero vulnerabilities. The Vite 8 production build uses `build.rolldownOptions.output.codeSplitting`. The largest JavaScript chunk was 397.76 kB, below Vite's 500 kB warning threshold. A smaller max-size split failed at Stellar XDR schema initialization and was discarded; the retained build was tested in a browser against Testnet delivery 0.
+
+Commands run from `web/`:
 
 ```sh
 npm run typecheck
-npm run test
-npm run build
+npm test
+npm audit --omit=dev
+npm audit
+npm run build -- --base=/handover/
 ```
 
-`npm run test` passed all 18 tests across five files. The tests still print React Router future-flag notices and existing React `act(...)` warnings. The production build passed but reported a 1,213.31 kB minified JavaScript chunk, above Vite's 500 kB warning threshold; gzip size was 341.10 kB.
+Typecheck passed and all 18 web tests passed.
 
-Dependency installation and audit results from `web/`:
+## 6. Validate YAML and add the CI Wasm build — done locally
 
-```sh
-npm ci --legacy-peer-deps
-npm audit --json > /tmp/handover-npm-audit.json
-```
+PyYAML parsed all four files: the two issue forms, `.github/workflows/ci.yml`, and `.github/workflows/pages.yml`. CI includes `stellar contract build --package handover-escrow --locked`. The workflow and issue-form files were parsed locally; no remote GitHub Actions run occurred because the changes have not been pushed.
 
-Installation completed. The audit command exited with status 1 and reported 13 findings: 3 moderate, 8 high, and 2 critical. No dependency upgrades or audit fixes were applied.
-
-Script and repository checks passed:
+The validation commands were:
 
 ```sh
+python3 - <<'PY'
+import glob, yaml
+files = sorted(glob.glob('.github/**/*.yml', recursive=True) + glob.glob('.github/**/*.yaml', recursive=True))
+for path in files:
+    with open(path, encoding='utf-8') as f:
+        yaml.safe_load(f)
+print(f'YAML parsed: {len(files)} files')
+PY
 bash -n scripts/deploy.sh scripts/handover-cli.sh
-scripts/deploy.sh --help
-scripts/handover-cli.sh --help
 git diff --check
 ```
 
-The deployment and CLI helpers also passed a temporary mocked-command exercise covering deploy configuration generation and create, pickup, receipt, cancellation, refund, TTL extension, and inspection calls. Issue-draft validation found exactly twenty files with the required sections and an 8/8/4 difficulty split. Local Markdown links checked in the updated documentation resolved. A dedicated YAML parser was not installed, so the issue-form YAML was not validated by a parser.
+## 7. Build and verify the static app — local preview done; public hosting not done
 
-The mobile and desktop checks used these local browser commands after the Vite server responded to `curl --fail --silent http://127.0.0.1:4173/`:
+The production build used the real Testnet contract and token IDs with base `/handover/`. The local status page queried delivery 0 and displayed its `Completed` state and three on-chain events. Full-page desktop and mobile screenshots are saved at [`docs/screenshots/status-testnet-delivery-0-desktop.png`](docs/screenshots/status-testnet-delivery-0-desktop.png) and [`docs/screenshots/status-testnet-delivery-0-mobile.png`](docs/screenshots/status-testnet-delivery-0-mobile.png). They show a local preview, not a hosted site.
 
-```sh
-chromium --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --hide-scrollbars --window-size=1365,900 --screenshot=/tmp/handover-desktop.png http://127.0.0.1:4173/
-chromium --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --hide-scrollbars --window-size=375,812 --screenshot=/tmp/handover-mobile.png http://127.0.0.1:4173/
-chromium --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --hide-scrollbars --window-size=375,812 --screenshot=/tmp/handover-status-mobile.png http://127.0.0.1:4173/status
-```
+The Pages workflow has SPA fallback support, but no live URL exists. `gh api repos/damiedee96/handover/pages` returned 404. Listing Actions variables and attempting `gh api --method POST repos/damiedee96/handover/pages -f build_type=workflow` returned 403, `Resource not accessible by integration`. The browser session was signed out. The repository's public contract and token variables therefore could not be set, and Pages could not be configured.
 
-The deployment prerequisite probe was:
+## 8. Push, labels, issues, and release — partially done
 
-```sh
-command -v stellar || command -v soroban || true
-rustup target list --installed
-```
+No push was made because the required Git author identity is unresolved. Six labels from `docs/LABELS.md` are present on GitHub. All twenty drafts were posted as issues #1–#20. No Drips or Wave program label was added. The remote issue count is 20; the label list contains no Drips/Wave label.
 
-Neither Stellar CLI command was available. The only installed Rust target was `aarch64-unknown-linux-gnu`; `wasm32v1-none` was missing. `cargo metadata --no-deps --format-version 1` passed, but a Wasm build, Testnet deployment, and full on-chain lifecycle were not run.
+`gh release list --repo damiedee96/handover --limit 10` returned `no releases found`. The `v0.1.0` release notes are prepared in [`CHANGELOG.md`](CHANGELOG.md), but the release was not published because `main` has not been pushed.
 
-One initial staging attempt used repository-root paths while the shell was in `web/` and failed with a Git pathspec error. Staging was rerun from the repository root and the phase commit succeeded. No repository work was lost.
+## 9. Completion report and appeal — done
 
-## Incomplete work and manual actions
-
-No contract address or transaction hash is recorded. Install the Stellar CLI and `wasm32v1-none` target, fund a Testnet identity, select a trusted Testnet token, and run the deployment instructions in [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md). Then exercise a full lifecycle with separate sender, courier, and recipient authorizations. Record only verified Testnet IDs and transaction hashes.
-
-The static site has not been published. Choose a static host, configure the public Testnet `VITE_` values at build time, publish `web/dist/`, and enable the documented SPA fallback. Review and post the twenty issue drafts manually. Review the npm audit findings before changing pinned dependencies. No branch was pushed; pushing remains a manual action.
+This report records the status and commands. [`docs/APPEAL.md`](docs/APPEAL.md) contains a 96-word plain-text appeal based only on completed, verifiable changes.

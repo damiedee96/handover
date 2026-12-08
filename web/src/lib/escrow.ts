@@ -2,21 +2,21 @@
  * Escrow contract client.
  *
  * Builds, simulates, and submits Soroban contract invocations using
- * @stellar/stellar-sdk v13.  Signing is delegated to the wallet module so no
+ * @stellar/stellar-sdk v17.  Signing is delegated to the wallet module so no
  * secret key ever passes through this code.
  *
  * Stellar SDK docs: https://stellar.github.io/js-stellar-sdk/
  */
 import {
   Contract,
-  rpc,
   TransactionBuilder,
   BASE_FEE,
-  xdr,
   nativeToScVal,
   scValToNative,
   Address,
-} from "@stellar/stellar-sdk";
+} from "@stellar/stellar-sdk/base";
+import * as rpc from "@stellar/stellar-sdk/rpc";
+import { ScVal } from "@stellar/stellar-sdk/xdr";
 import { ENV, NETWORK_PASSPHRASE } from "./env";
 import { signTx } from "./wallet";
 
@@ -76,8 +76,8 @@ function parseDelivery(id: bigint, raw: unknown): Delivery {
 async function invoke(
   callerAddress: string,
   method: string,
-  args: xdr.ScVal[],
-): Promise<xdr.ScVal> {
+  args: ScVal[],
+): Promise<ScVal> {
   const server = rpcServer();
   const account = await server.getAccount(callerAddress);
   const contract = new Contract(ENV.escrowContractId());
@@ -113,7 +113,7 @@ async function invoke(
     await new Promise((r) => setTimeout(r, 2000));
     const status = await server.getTransaction(txHash);
     if (status.status === rpc.Api.GetTransactionStatus.SUCCESS) {
-      return status.returnValue ?? xdr.ScVal.scvVoid();
+      return status.returnValue ?? ScVal.scvVoid();
     }
     if (status.status === rpc.Api.GetTransactionStatus.FAILED) {
       throw new Error("Transaction failed on-chain");
@@ -139,7 +139,7 @@ export async function createDelivery(params: {
   const { sender, courier, recipient, amount, pickupBps, expiryLedger } =
     params;
 
-  const args: xdr.ScVal[] = [
+  const args: ScVal[] = [
     new Address(sender).toScVal(),
     new Address(courier).toScVal(),
     new Address(recipient).toScVal(),
@@ -199,10 +199,11 @@ export async function getDelivery(id: bigint): Promise<Delivery> {
   const server = rpcServer();
   const contract = new Contract(ENV.escrowContractId());
 
-  const HORIZON_FRIENDLY =
-    "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN";
+  // Read-only Soroban simulations still need an existing account as their source.
+  const READ_ONLY_SIMULATION_SOURCE =
+    "GCFOLLYMEYILCACTNNXHWZSIFZF5DJDIJ6MONFQ223V3IPAGF3SQ3AYP";
 
-  const account = await server.getAccount(HORIZON_FRIENDLY);
+  const account = await server.getAccount(READ_ONLY_SIMULATION_SOURCE);
 
   const tx = new TransactionBuilder(account, {
     fee: BASE_FEE,
@@ -267,12 +268,10 @@ export async function getDeliveryEvents(
   let cursor: string | undefined;
 
   for (let page = 0; page < 10; page++) {
-    const response = await server.getEvents({
-      startLedger: createdLedger,
-      filters,
-      limit: 1_000,
-      ...(cursor ? { cursor } : {}),
-    });
+    const request = cursor
+      ? { filters, limit: 1_000, cursor }
+      : { startLedger: createdLedger, filters, limit: 1_000 };
+    const response = await server.getEvents(request);
 
     for (const event of response.events) {
       const topics = event.topic.map((topic) => scValToNative(topic));

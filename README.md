@@ -1,8 +1,16 @@
 # Handover
 
+**Testnet contract:** [`CBO4KRO3PZITZRJZRUWFFFVUN2JU3DKQDCVPF5HX4Y2RXOHB6VBJHCXZ`](https://stellar.expert/explorer/testnet/contract/CBO4KRO3PZITZRJZRUWFFFVUN2JU3DKQDCVPF5HX4Y2RXOHB6VBJHCXZ). It uses the native XLM SAC `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`.
+
+**Live app:** Not deployed. GitHub Pages is not configured, so there is no live URL. The screenshots below show a local production preview querying real Testnet delivery 0. The preview browser had no Freighter extension, so it displays a wallet warning; the read-only status lookup and three-event timeline succeeded.
+
+![Desktop local-preview status page for completed Testnet delivery 0](docs/screenshots/status-testnet-delivery-0-desktop.png)
+
+![Mobile local-preview status page for completed Testnet delivery 0](docs/screenshots/status-testnet-delivery-0-mobile.png)
+
 [![CI](https://github.com/damiedee96/handover/actions/workflows/ci.yml/badge.svg)](https://github.com/damiedee96/handover/actions/workflows/ci.yml)
 
-**Status:** Testnet-only prototype; not audited and no deployment address is published. Do not use for real funds.
+**Status:** Testnet-only prototype; the contract is deployed, but the code has not had an independent security audit. Do not use for real funds.
 
 Handover is an escrow contract and web app for in-person deliveries on Stellar Soroban. The sender funds an escrow. The courier confirms pickup and receives the agreed pickup share. After the parcel reaches the recipient, the recipient connects their wallet and signs the `confirm_receipt` transaction to release the remaining funds to the courier. The sender can cancel before pickup or reclaim the unreleased funds after expiry.
 
@@ -33,6 +41,7 @@ web/                       React + Vite + TypeScript front-end
 scripts/                   Testnet deployment and command-line helpers
 docs/                      Design notes, deployment guide, and contributor issues
 .github/workflows/ci.yml   GitHub Actions CI
+.github/workflows/pages.yml GitHub Pages workflow; not yet deployed
 ```
 
 ## Contract
@@ -55,7 +64,7 @@ Requires Rust, the `wasm32v1-none` target, and [Stellar CLI](https://developers.
 
 ```sh
 rustup target add wasm32v1-none
-stellar contract build
+stellar contract build --package handover-escrow --locked
 cargo fmt --check
 cargo clippy -- -D warnings
 cargo test
@@ -65,7 +74,7 @@ cargo test
 
 The repository includes [`scripts/deploy.sh`](scripts/deploy.sh) for building and deploying the contract to Testnet. It requires the Stellar CLI, the `wasm32v1-none` Rust target, a funded CLI identity, Testnet access, and `HANDOVER_TOKEN_CONTRACT_ID`. Set `STELLAR_IDENTITY` to the funded identity. The script writes the escrow and token IDs to `web/.env`; do not commit that file.
 
-There is no recorded Testnet deployment yet. The deploy commands and static-hosting instructions in [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md) are instructions only and have not been exercised against Testnet. [`scripts/handover-cli.sh`](scripts/handover-cli.sh) provides Testnet create, pickup, receipt, cancellation, refund, storage-extension, and inspection commands.
+The deployed contract ID and verified transaction records are in [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md). [`scripts/handover-cli.sh`](scripts/handover-cli.sh) provides Testnet create, pickup, receipt, cancellation, refund, storage-extension, and inspection commands. The local Pages workflow includes SPA fallback, but no public app URL is available yet.
 
 ## Web app
 
@@ -78,8 +87,8 @@ Run the web checks from `web/`:
 ```sh
 npm ci --legacy-peer-deps
 npm run typecheck
-npm run test
-npm run build
+npm test
+npm run build -- --base=/handover/
 ```
 
 ## Project documentation
@@ -87,11 +96,11 @@ npm run build
 - [`docs/SECURITY_NOTES.md`](docs/SECURITY_NOTES.md): internal advisory HANDOVER-SA-001.
 - [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md): parties, trust assumptions, and risks.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md): remaining work.
-- [`docs/DECISIONS.md`](docs/DECISIONS.md): pinned dependencies and design choices.
-- [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md): Testnet and static-hosting instructions.
+- [`docs/DECISIONS.md`](docs/DECISIONS.md): pinned dependencies, audit results, and design choices.
+- [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md): verified Testnet deployment and hosting status.
+- [`docs/LABELS.md`](docs/LABELS.md): issue-label guidance and published issue index.
+- [Twenty GitHub issues](https://github.com/damiedee96/handover/issues): issues #1–#20, matching the local drafts in `docs/issues/`.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): setup, checks, and contribution flow.
-- [`docs/LABELS.md`](docs/LABELS.md): issue-label guidance.
-- [`docs/issues/`](docs/issues/): twenty issue drafts for maintainers to review and post manually.
 
 ## License
 

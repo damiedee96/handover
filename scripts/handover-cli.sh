@@ -52,10 +52,15 @@ fi
 invoke() {
   local method="$1"
   shift
+  local -a send_option=()
+  if [[ "$method" != "get_delivery" ]]; then
+    send_option=(--send=yes)
+  fi
   stellar contract invoke \
     --id "$CONTRACT_ID" \
     --source-account "$IDENTITY" \
     --network "$NETWORK" \
+    "${send_option[@]}" \
     -- \
     "$method" \
     "$@"
@@ -72,7 +77,7 @@ case "$command_name" in
     need_args 7 'create <sender> <courier> <recipient> <token> <amount> <pickup_bps> <expiry_ledger>' "$@"
     invoke create_delivery \
       --sender "$1" --courier "$2" --recipient "$3" --token "$4" \
-      --amount "$5" --pickup-bps "$6" --expiry-ledger "$7"
+      --amount "$5" --pickup_bps "$6" --expiry_ledger "$7"
     ;;
   pickup)
     need_args 1 'pickup <delivery_id>' "$@"

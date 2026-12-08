@@ -1,59 +1,61 @@
-# Deployments and static hosting
+# Testnet deployment and static hosting
 
-Handover has no published deployment. No contract has been deployed to Testnet from this repository, and there are no deployment IDs or transaction hashes to record. The commands below are instructions only; they have not been exercised against Testnet.
+## Verified Testnet deployment
 
-## Deploy the contract to Testnet
+The Handover escrow contract was deployed on Stellar Testnet on 2026-12-08. The contract is [`CBO4KRO3PZITZRJZRUWFFFVUN2JU3DKQDCVPF5HX4Y2RXOHB6VBJHCXZ`](https://stellar.expert/explorer/testnet/contract/CBO4KRO3PZITZRJZRUWFFFVUN2JU3DKQDCVPF5HX4Y2RXOHB6VBJHCXZ). It uses the native XLM Stellar Asset Contract, [`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`](https://stellar.expert/explorer/testnet/contract/CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC).
 
-The deployment requires Rust, the `wasm32v1-none` target, the Stellar CLI, a funded Testnet identity, network access, and a Testnet token contract ID. The CLI's official Testnet guide documents the build and deploy flow and its `--source-account` and `--network testnet` options: [Deploy to Testnet](https://developers.stellar.org/docs/build/smart-contracts/getting-started/deploy-to-testnet). The CLI manual documents `contract build` and `contract deploy`: [Stellar CLI manual](https://developers.stellar.org/docs/tools/cli/stellar-cli).
+The deployed Wasm artifact is 10,639 bytes. Its SHA-256 is `1e12c82db16140170ad473cc17b0fa6ccac7f88959f9a3da2bd7d33d8e5cf67e`, matching the Wasm hash verified on-chain. The build used Rust 1.97.1 and Stellar CLI 30.0.1.
 
-Install the WebAssembly target and create or fund a CLI identity:
+The deployment source was local `main` at commit `0ffb8aa`, plus an uncommitted root `Cargo.toml` change removing the production `testutils` feature. The Wasm hash is verified, but this deployment does not correspond to a clean pushed commit. The repository has not yet been pushed with the follow-up workflow and documentation changes.
+
+The verified deployment transactions are:
+
+- Wasm installation, ledger 6149382: [`baa4b56ea5180be90a9aaabecdf0bfd5d84998a165639bd381e96362d066c86e`](https://stellar.expert/explorer/testnet/tx/baa4b56ea5180be90a9aaabecdf0bfd5d84998a165639bd381e96362d066c86e).
+- Contract deployment, ledger 6149386: [`5321561bb9347fc0ed0aef1886bae2454eab21023b88ccb95e2ca2a2d4a7b194`](https://stellar.expert/explorer/testnet/tx/5321561bb9347fc0ed0aef1886bae2454eab21023b88ccb95e2ca2a2d4a7b194).
+
+## Testnet lifecycle verification
+
+Horizon confirmed successful results for all nine lifecycle transactions. Contract readback confirmed all four recorded states. The web Status page independently read delivery 0 and rendered its three-event timeline.
+
+Delivery 0 completed. It contains 1.0000000 XLM. The sender created it at ledger 6149412 with transaction [`a7f6bdf79e606cb37d7a07f71aa56666a88398f299cc7d741005b0ffdd64acd7`](https://stellar.expert/explorer/testnet/tx/a7f6bdf79e606cb37d7a07f71aa56666a88398f299cc7d741005b0ffdd64acd7). The courier confirmed pickup at ledger 6149416 with transaction [`23a74884c2ec2bd7856f48fde654e2a4aacfbef7a8759443bb9061d9130d4fd0`](https://stellar.expert/explorer/testnet/tx/23a74884c2ec2bd7856f48fde654e2a4aacfbef7a8759443bb9061d9130d4fd0). The recipient confirmed receipt at ledger 6149419 with transaction [`c8701b06a844c9eec74ef4425ba031805d8246919c0b58793cc38ed95f5d2136`](https://stellar.expert/explorer/testnet/tx/c8701b06a844c9eec74ef4425ba031805d8246919c0b58793cc38ed95f5d2136). Readback showed `Completed`, with 0.2000000 XLM released at pickup and 0.8000000 XLM released after receipt.
+
+Delivery 1 was cancelled before pickup. Creation succeeded at ledger 6149424 with transaction [`8bb24d2ea9b7954f72ede0bc610103381008d2dfc4c7e38449723d5a11d800cc`](https://stellar.expert/explorer/testnet/tx/8bb24d2ea9b7954f72ede0bc610103381008d2dfc4c7e38449723d5a11d800cc). Cancellation succeeded at ledger 6149428 with transaction [`7f1348c29b5b7f2c60825def8cdf0caffb5d5981883e3af64616edaf5779a2b6`](https://stellar.expert/explorer/testnet/tx/7f1348c29b5b7f2c60825def8cdf0caffb5d5981883e3af64616edaf5779a2b6). Readback showed `Cancelled` and a 0.5000000 XLM return.
+
+Delivery 2 expired at ledger 6149438. Creation succeeded at ledger 6149435 with transaction [`abc680645d0a161c2184d22f4ed530fc29907842a0ff637335f93c6117cc7379`](https://stellar.expert/explorer/testnet/tx/abc680645d0a161c2184d22f4ed530fc29907842a0ff637335f93c6117cc7379). After ledger 6149439, the sender refunded it at ledger 6149442 with transaction [`e317d0747b09b1af95d6311fad232a0891a36b142306d268de8b012931ab5fbd`](https://stellar.expert/explorer/testnet/tx/e317d0747b09b1af95d6311fad232a0891a36b142306d268de8b012931ab5fbd). Readback showed `Refunded` and a 0.1000000 XLM return.
+
+Delivery 3 was created at ledger 6149447 with transaction [`2556db5afda94313fc6fd7964a0add0aa9f127cbed9cf4955bf4aa9301281b12`](https://stellar.expert/explorer/testnet/tx/2556db5afda94313fc6fd7964a0add0aa9f127cbed9cf4955bf4aa9301281b12) and picked up at ledger 6149450 with transaction [`446017ebf695fb1dcac69e05d48e79ce76cebf6338cfbd1613d3fe081e1fa76e`](https://stellar.expert/explorer/testnet/tx/446017ebf695fb1dcac69e05d48e79ce76cebf6338cfbd1613d3fe081e1fa76e). It remained `PickedUp` for the authorization check.
+
+Two negative cases were simulated and did not submit transactions. A courier calling `confirm_receipt` failed because the recipient's signing authorization was missing. Creating a delivery with duplicate parties failed with contract error `#9` (`DuplicateParty`). These simulations have no transaction hashes.
+
+The four funded Testnet identities used public addresses only; no seed material is recorded here:
+
+- Sender: `GCFOLLYMEYILCACTNNXHWZSIFZF5DJDIJ6MONFQ223V3IPAGF3SQ3AYP`
+- Courier: `GDAX7YJXE5VGKNOUOM4LBNY6I7DXZFSDUPB2UKG2Q74FVWEN7Q4DZPZS`
+- Recipient: `GAMO4KHDJNNWKCLK3ORLL3NESFIFXC47JZMVGIELVUYLMS523O7D3TD3`
+- Second sender: `GADGKKCDBX6OLKX64PM5F6RH3Z2U3GYD3LLWGJ4JYG43PCRVUBWN5FQB`
+
+## Static web app status
+
+The Pages workflow is in `.github/workflows/pages.yml` and uses `/handover/` as its base path, validates the public Testnet contract and token IDs, and copies `index.html` to `404.html` for SPA fallback. GitHub Pages is not configured for the repository; the Pages API returned 404. There is no live app URL.
+
+The local production preview was built with the verified Testnet contract and token IDs. Its Status page loaded delivery 0 and displayed the completed contract event timeline. Desktop and mobile captures are in [`screenshots/status-testnet-delivery-0-desktop.png`](screenshots/status-testnet-delivery-0-desktop.png) and [`screenshots/status-testnet-delivery-0-mobile.png`](screenshots/status-testnet-delivery-0-mobile.png). They show a local preview, not a hosted site. The preview browser had no Freighter extension, so it showed a wallet warning; read-only status lookup succeeded.
+
+## Reproduce a Testnet deployment
+
+Install the target and create or fund a Testnet identity. The repository script deploys the current contract and writes the public IDs to ignored `web/.env`:
 
 ```sh
 rustup target add wasm32v1-none
 stellar keys generate handover-deployer --network testnet --fund
-```
-
-Choose a Testnet token contract that you trust. Set its address and the funded identity, then run the repository script from the repository root:
-
-```sh
 STELLAR_IDENTITY=handover-deployer \
-HANDOVER_TOKEN_CONTRACT_ID=C… \
+HANDOVER_TOKEN_CONTRACT_ID=CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC \
 scripts/deploy.sh
 ```
 
-The script builds `handover-escrow`, deploys it to Testnet, prints the returned contract address, and writes `web/.env`. It sets `VITE_STELLAR_NETWORK=TESTNET`, the public Testnet RPC URL, the new escrow address, and the token address. It never selects Mainnet. The generated `.env` is ignored by Git and should not be committed.
+The script uses `stellar contract build --package handover-escrow --locked` and deploys to Testnet. `web/.env` contains public addresses only. Never put a secret key or seed phrase in it.
 
-The deployer must have enough Testnet XLM for transaction fees. The delivery token address is a configuration input; the script does not deploy or verify a token. `web/.env` contains only public network and contract addresses. Never put private keys or seed phrases in it.
+Use [`scripts/handover-cli.sh`](../scripts/handover-cli.sh) for lifecycle operations. It invokes `stellar contract invoke` with `--send=yes` for state changes and uses Soroban's snake_case arguments, including `--pickup_bps` and `--expiry_ledger`. Set `STELLAR_IDENTITY` to the account that must authorize each call. See [`AUTHORIZATION.md`](AUTHORIZATION.md) before using real accounts.
 
-## Use the command-line helper
+## Static hosting instructions
 
-`scripts/handover-cli.sh` invokes the contract using Stellar CLI. It reads `HANDOVER_CONTRACT_ID`, or falls back to `VITE_ESCROW_CONTRACT_ID` in `web/.env`. Set `STELLAR_IDENTITY` to the CLI identity that must authorize the call. For example:
-
-```sh
-STELLAR_IDENTITY=sender scripts/handover-cli.sh create \
-  G_SENDER G_COURIER G_RECIPIENT C_TOKEN 10000000 2000 12345678
-STELLAR_IDENTITY=courier scripts/handover-cli.sh pickup 1
-STELLAR_IDENTITY=recipient scripts/handover-cli.sh receipt 1
-STELLAR_IDENTITY=sender scripts/handover-cli.sh inspect 1
-```
-
-The `create` amount is an integer number of token base units. `pickup_bps` is measured in basis points, with a maximum of 5000. `expiry_ledger` is a future ledger sequence and must fit the network's maximum storage TTL. Replace the sample accounts, token, amount, and ledger with valid Testnet values. The generated Stellar CLI invocation may request additional Soroban authorization signatures. Use `cancel`, `refund`, and `extend-ttl` for the corresponding contract functions. Run `scripts/handover-cli.sh --help` for the full command list.
-
-A CLI identity that submits a transaction must be the correct signing party when the contract requires sender, courier, or recipient authorization. Read [`AUTHORIZATION.md`](AUTHORIZATION.md) before using real accounts. Confirm transaction details before signing.
-
-## Host the web app as a static site
-
-The front end is a Vite single-page app. It has no server component and can be hosted by any static file host that supports a fallback to `index.html` for client-side routes.
-
-From `web/`, copy `.env.example` to `.env` and replace the placeholder escrow and token contract addresses with the Testnet addresses you intend to use. Then install the locked dependencies and build:
-
-```sh
-npm ci --legacy-peer-deps
-npm run build
-```
-
-Publish the contents of `web/dist/`. Configure the host to serve `index.html` for paths such as `/send`, `/recipient`, and `/status` so direct navigation and refresh work. Set the four `VITE_` values during the build if the host builds the project. Vite embeds them in public JavaScript; they must not contain secrets. Do not configure Mainnet values. The app checks the Stellar Testnet passphrase before allowing a Freighter transaction.
-
-## Deployment record
-
-When a Testnet deployment is performed, add a dated record here with the deployed contract ID, token contract ID, transaction hash, source commit, Wasm SHA-256, and the Stellar CLI and Rust versions used. Do not add a record until deployment and verification have actually completed.
+The front end is a Vite single-page app. A host must support a fallback to `index.html` for paths such as `/send`, `/recipient`, and `/status`. Set the public `VITE_` values during the build; these values are embedded in JavaScript and must not contain secrets. Do not configure Mainnet values. The app checks the Stellar Testnet passphrase before allowing a Freighter transaction.

@@ -10,7 +10,7 @@ import { StatusPage } from "./pages/StatusPage";
 export function App() {
   return (
     <WalletProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
         <NavBar />
         <Routes>
           <Route path="/" element={<HomePage />} />

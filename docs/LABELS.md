@@ -11,4 +11,4 @@ Apply labels after checking that an issue is scoped, reproducible, and appropria
 
 Do not disclose an unpatched vulnerability in a public issue or apply the `security` label to a report that should remain private. Follow [`SECURITY.md`](../SECURITY.md) for private reporting.
 
-Draft issues under [`docs/issues/`](issues/) are suggestions for the maintainer to review and post manually. They are not live GitHub issues and do not have issue numbers.
+The twenty drafts under [`docs/issues/`](issues/) were posted as [GitHub issues #1–#20](https://github.com/damiedee96/handover/issues). The draft files remain in the repository as their source text.

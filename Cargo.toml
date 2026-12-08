@@ -3,7 +3,7 @@ members = ["contracts/escrow"]
 resolver = "2"
 
 [workspace.dependencies]
-soroban-sdk = { version = "29", features = ["testutils"] }
+soroban-sdk = "29"
 
 [profile.release]
 opt-level = "z"

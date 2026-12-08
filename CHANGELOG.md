@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## [0.1.0] - 2026-12-08
 
-- Corrected the documented delivery flow to require recipient wallet authorization for receipt confirmation.
-- Added delivery cancellation, expiry-aware storage extension, and additional contract error handling.
-- Added status-page event and storage-management actions.
-- Added Testnet deployment scripts and instructions, a threat model, contributor templates, and twenty issue drafts. No Testnet deployment has been performed.
+- Added a Soroban escrow contract with sender creation and cancellation, courier pickup, recipient-authorized receipt confirmation, expiry refunds, and storage extension.
+- Added the Testnet-only React app with wallet-network checks, delivery status lookup, and an on-chain event timeline.
+- Added Testnet deployment and CLI helpers, CI Wasm builds, and a GitHub Pages workflow with SPA fallback.
+- Deployed contract `CBO4KRO3PZITZRJZRUWFFFVUN2JU3DKQDCVPF5HX4Y2RXOHB6VBJHCXZ` using the native XLM SAC and verified completed, cancelled, refunded, and authorization-test delivery states. Transaction records are in [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md).
+- Updated dependency pins and resolved npm audit findings; both production-only and full audits report zero vulnerabilities.
+- Added contributor guidance, issue forms, a pull-request template, six triage labels, and twenty GitHub issues.
+
+The Pages workflow is prepared, but the static app has not been published. The GitHub release has not yet been created.
