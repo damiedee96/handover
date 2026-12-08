@@ -18,6 +18,13 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VITE_STELLAR_NETWORK: TESTNET
+      VITE_RPC_URL: https://soroban-testnet.stellar.org
+      VITE_ESCROW_CONTRACT_ID: CBO4KRO3PZITZRJZRUWFFFVUN2JU3DKQDCVPF5HX4Y2RXOHB6VBJHCXZ
+      VITE_TOKEN_CONTRACT_ID: CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC
     defaults:
       run:
         working-directory: web
@@ -44,17 +51,9 @@ jobs:
         run: |
           [[ "$VITE_ESCROW_CONTRACT_ID" =~ ^C[A-Z2-7]{55}$ ]]
           [[ "$VITE_TOKEN_CONTRACT_ID" =~ ^C[A-Z2-7]{55}$ ]]
-        env:
-          VITE_ESCROW_CONTRACT_ID: ${{ vars.VITE_ESCROW_CONTRACT_ID }}
-          VITE_TOKEN_CONTRACT_ID: ${{ vars.VITE_TOKEN_CONTRACT_ID }}
 
       - name: Build Testnet app
         run: npm run build -- --base=/handover/
-        env:
-          VITE_STELLAR_NETWORK: TESTNET
-          VITE_RPC_URL: https://soroban-testnet.stellar.org
-          VITE_ESCROW_CONTRACT_ID: ${{ vars.VITE_ESCROW_CONTRACT_ID }}
-          VITE_TOKEN_CONTRACT_ID: ${{ vars.VITE_TOKEN_CONTRACT_ID }}
 
       - name: Add SPA fallback
         run: cp dist/index.html dist/404.html
