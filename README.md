@@ -90,6 +90,8 @@ npm run build
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): pinned dependencies and design choices.
 - [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md): Testnet and static-hosting instructions.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): setup, checks, and contribution flow.
+- [`docs/LABELS.md`](docs/LABELS.md): issue-label guidance.
+- [`docs/issues/`](docs/issues/): twenty issue drafts for maintainers to review and post manually.
 
 ## License
 

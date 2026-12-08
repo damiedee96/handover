@@ -1,0 +1,52 @@
+name: Feature request
+description: Suggest a scoped improvement to the Testnet prototype
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Handover is Testnet-only. Requests for Mainnet support need a separate
+        security and operational review before implementation.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What task is difficult or unsupported today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the change without prescribing unnecessary implementation detail.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List observable outcomes that would show the request is complete.
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Contract
+        - Web app
+        - Documentation
+        - Build and deployment
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Note any workaround or lower-scope option.
+    validations:
+      required: false

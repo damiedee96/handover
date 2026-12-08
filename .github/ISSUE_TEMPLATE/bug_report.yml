@@ -1,0 +1,55 @@
+name: Bug report
+description: Report a reproducible defect in the Handover prototype
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Do not include private keys, seed phrases, personal information, or
+        details of an unpatched security vulnerability. Use the private process
+        in SECURITY.md for security reports.
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: What were you trying to do?
+      placeholder: Describe the affected contract flow or web page.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the shortest repeatable sequence.
+      placeholder: |
+        1. Open...
+        2. Connect...
+        3. Select...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser, operating system, network, and relevant app version.
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or screenshots
+      description: Remove account identifiers and other personal data first.
+    validations:
+      required: false
