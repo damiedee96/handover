@@ -13,7 +13,7 @@ import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useWallet } from "../lib/walletContext";
 import { createDelivery, currentLedger } from "../lib/escrow";
-import { buildShareUrl } from "../lib/secret";
+import { buildShareUrl } from "../lib/share";
 import { ENV } from "../lib/env";
 
 type PageState =
@@ -95,7 +95,7 @@ export function SenderPage() {
         </p>
 
         {/* Recipient link – they use wallet auth to confirm receipt */}
-        <section className="secret-section" aria-label="Recipient link">
+        <section className="share-section" aria-label="Recipient link">
           <h2>Send to the recipient</h2>
           <p className="hint">
             The recipient opens this link, connects their Freighter wallet, and
@@ -129,7 +129,7 @@ export function SenderPage() {
         </section>
 
         {/* Courier lookup link */}
-        <section className="secret-section" aria-label="Courier lookup link">
+        <section className="share-section" aria-label="Courier lookup link">
           <h2>Send this link to the courier</h2>
           <p className="hint">
             The courier uses this to confirm pickup.

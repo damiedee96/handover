@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useWallet } from "../lib/walletContext";
 import { confirmPickup, getDelivery, type Delivery } from "../lib/escrow";
-import { parseDeliveryIdFromQuery } from "../lib/secret";
+import { parseDeliveryIdFromQuery } from "../lib/share";
 import { StatusBadge } from "../components/StatusBadge";
 
 type PageState =

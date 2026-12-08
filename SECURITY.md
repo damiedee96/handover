@@ -25,11 +25,13 @@ and disclosure timeline with you.
 
 ## Known fixed vulnerabilities
 
+HANDOVER-SA-001 is an internal advisory identifier, not a CVE number.
+
 See [`docs/SECURITY_NOTES.md`](docs/SECURITY_NOTES.md) for details.
 
 | ID | Summary | Fixed in |
 |----|---------|----------|
-| CVE-2026-001 | Courier self-completion exploit via bearer secret | commit 1ca4b80 → this commit |
+| HANDOVER-SA-001 | Courier self-completion exploit via bearer secret; fixed by recipient wallet authorization | commit b4678ab |
 
 ## Scope
 

@@ -1,6 +1,5 @@
 # Rust build artefacts
 target/
-Cargo.lock
 
 # Soroban test snapshots (machine-generated, not part of source truth)
 contracts/escrow/test_snapshots/

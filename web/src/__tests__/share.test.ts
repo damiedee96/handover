@@ -1,5 +1,5 @@
 /**
- * Tests for the share-link helpers in src/lib/secret.ts
+ * Tests for the share-link helpers in src/lib/share.ts
  *
  * Covers:
  *  - buildShareUrl puts the id in the query string
@@ -8,7 +8,7 @@
  *  - parseDeliveryIdFromQuery returns null for missing/bad input
  */
 import { describe, it, expect } from "vitest";
-import { buildShareUrl, parseDeliveryIdFromQuery } from "../lib/secret";
+import { buildShareUrl, parseDeliveryIdFromQuery } from "../lib/share";
 
 describe("buildShareUrl", () => {
   it("includes the delivery id in the query string", () => {

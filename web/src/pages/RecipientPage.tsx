@@ -5,13 +5,13 @@
  * which releases the remainder of the escrow to the courier.
  *
  * Security: confirm_receipt requires the recipient's on-chain signature.
- * The courier cannot trigger this call — that is the fix for CVE-2026-001.
+ * The courier cannot trigger this call — that is the fix for HANDOVER-SA-001.
  */
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useWallet } from "../lib/walletContext";
 import { confirmReceipt, getDelivery, type Delivery } from "../lib/escrow";
-import { parseDeliveryIdFromQuery } from "../lib/secret";
+import { parseDeliveryIdFromQuery } from "../lib/share";
 import { StatusBadge } from "../components/StatusBadge";
 
 type PageState =

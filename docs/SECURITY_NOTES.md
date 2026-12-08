@@ -1,6 +1,8 @@
 # Security notes
 
-## CVE-2026-001 — Courier self-completion exploit
+HANDOVER-SA-001 is an internal advisory identifier. It is not a CVE assignment.
+
+## HANDOVER-SA-001 — Courier self-completion exploit
 
 ### Summary
 

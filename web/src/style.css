@@ -251,7 +251,7 @@ a:hover {
 }
 
 /* ─── Secret / QR section ───────────────────────────────────────────────────── */
-.secret-section {
+.share-section {
   margin-top: 1.5rem;
   padding: 1.25rem;
   border: 1px solid var(--border);
@@ -259,7 +259,7 @@ a:hover {
   background: var(--surface);
 }
 
-.secret-section .hint {
+.share-section .hint {
   color: var(--text-muted);
   font-size: 0.9375rem;
   margin-bottom: 1rem;

@@ -7,7 +7,7 @@ from memory.
 
 ## soroban-sdk version
 
-Pinned to **29.0.1** (the version cached in this environment).
+Pinned to **29.0.1** to match the Soroban SDK API used by the contract. The exact resolved crate version is recorded in `Cargo.lock`.
 
 Source: `~/.cargo/registry/src/index.crates.io-*/soroban-sdk-29.0.1/`
 
@@ -18,7 +18,7 @@ Docs entry-point: https://docs.rs/soroban-sdk/29.0.1/soroban_sdk/
 | Topic | Finding |
 |---|---|
 | `env.crypto().sha256()` | Returns `Hash<32>` not `BytesN<32>`; call `.into()` to convert. |
-| Generated client | `confirm_pickup`, `complete_delivery`, `refund` return the raw value (e.g. `()`, `u64`) — **not** `Result<T, E>`. Use `try_*` variants for fallible assertions in tests. |
+| Generated client | `confirm_pickup`, `confirm_receipt`, `cancel`, `refund`, and `extend_ttl` return the raw value (e.g. `()`, `u64`) — **not** `Result<T, E>`. Use `try_*` variants for fallible assertions in tests. |
 | Contract build | Must use `stellar contract build` (wraps cargo) because sdk 29 requires post-build spec processing. Running `cargo build --target wasm32v1-none --release` directly fails. |
 | Auth testing | `mock_all_auths()` approves everything. `mock_auths(&[])` clears all approvals — call this *after* setup to test auth failures. `mock_all_auths_allowing_non_root_auth()` still approves all; it only changes nesting semantics. |
 
@@ -39,7 +39,7 @@ Source: https://docs.rs/soroban-sdk/29.0.1/soroban_sdk/token/index.html
 
 - `env.storage().persistent()` — survives ledger close; TTL must be extended.
 - `env.storage().instance()` — scoped to the contract instance; extended with `extend_ttl`.
-- Threshold `17_280` ≈ 1 day at 5-second ledgers; bump target `17_280 × 30` ≈ 30 days.
+- Threshold and extension targets are set by the contract storage helpers; the delivery entry target includes the expiry window and refund margin.
 
 Source: https://developers.stellar.org/docs/build/smart-contracts/storage
 

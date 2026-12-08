@@ -1,40 +1,38 @@
 # Architecture decisions
 
-## Rust / contract
+## Rust and contract
 
-| Dependency | Version | Reason |
+| Dependency | Pinned version | Reason |
 |---|---|---|
-| `soroban-sdk` | `29.0.1` | Latest version cached offline in this environment. |
-| Rust edition | `2021` | Current stable edition; required by soroban-sdk. |
-| `wasm32v1-none` target | pre-installed | Required for `stellar contract build`. |
+| `soroban-sdk` | `29.0.1` | Provides the Soroban contract API used by this codebase. The Rust lockfile records the exact resolved version. |
+| Rust edition | `2021` | Supported edition for the contract crate and SDK toolchain. |
+| `wasm32v1-none` target | Rust target component | Required to compile a Soroban contract to WebAssembly. |
 
-## TypeScript / web
+## TypeScript and web
 
-| Dependency | Version | Reason |
+| Dependency | Pinned version | Reason |
 |---|---|---|
-| `vite` | `6.4.5` | Vite 8 requires `lightningcss ^1.33` which was not cached. Vite 6 uses `lightningcss ^1.21` (optional peer dep) and is the current stable major. |
-| `react` / `react-dom` | `19.1.8` | Latest stable React 19; full support for modern hooks. |
-| `react-router-dom` | `6.30.1` | Declarative routing for the three-page SPA. |
-| `qrcode.react` | `4.2.0` | Well-maintained QR component; renders as SVG for accessibility. |
-| `@stellar/stellar-sdk` | `13.2.0` | Current JS SDK; provides `rpc.Server`, `TransactionBuilder`, `xdr`, etc. |
-| `@stellar/freighter-api` | `6.0.1` | Official Freighter extension API; enables wallet signing without touching secret keys. Chosen over `@creit-tech/stellar-wallets-kit` because the wallets-kit npm package was not available in the offline cache. |
-| `typescript` | `5.8.3` | Latest stable; strict mode enabled. |
+| `vite` | `6.4.5` | Development server and static production bundler for the React app. |
+| `react` / `react-dom` | `19.1.8` | Component rendering and browser UI state. |
+| `react-router-dom` | `6.30.1` | Client-side routing between the app's pages. |
+| `qrcode.react` | `4.2.0` | Renders recipient and courier share links as QR codes. |
+| `@stellar/stellar-sdk` | `13.2.0` | Builds and simulates Soroban transactions and decodes contract values. |
+| `@stellar/freighter-api` | `6.0.1` | Requests wallet access and delegates transaction signing to Freighter. |
+| `typescript` | `5.8.3` | Type checking for the frontend source. |
+
+The web dependency versions are exact in `web/package.json` and recorded in `web/package-lock.json`. The contract's exact resolved dependency versions are recorded in `Cargo.lock`. These files, rather than machine-specific caches, define the build inputs.
 
 ## Security choices
 
-- Secret is generated with `crypto.getRandomValues` (CSPRNG).
-- Only SHA-256 of the secret is stored on-chain; the plaintext never hits a server.
-- The share link encodes the secret in the URL **fragment** (`#`), which browsers never send to servers.
-- No custom cryptography; SHA-256 via the Soroban host and the Web Crypto API only.
+- The recipient's wallet authorization is required for `confirm_receipt`. No bearer secret is generated or sent.
+- The web app does not request, store, or transmit wallet secret keys. Freighter signs transactions.
+- The project is Testnet-only and rejects a configured non-Testnet network.
+- The contract accepts a token contract address. Users must trust that token contract to follow the expected token interface and transfer semantics.
 
 ## Numeric precision
 
-Token amounts are stored as `i128` in the contract. The UI converts between
-user-visible decimal and stroops (`×1e7`) consistent with XLM denomination.
-For tokens with different decimals, operators should adjust this in `SenderPage`.
+Token amounts are stored as `i128` in the contract using the token's smallest unit. The web form currently converts the entered amount using seven decimal places. Use tokens with seven decimals unless the app's amount conversion is updated for the selected token.
 
 ## Network configuration
 
-Network, RPC URL, contract address, and token address all come from Vite env
-vars (`VITE_*`). `.env.example` documents every variable. Real values are
-never committed.
+The RPC URL, escrow contract address, and token address come from `VITE_*` environment variables. `web/.env.example` documents the Testnet settings. Real environment values and secret keys must not be committed.
