@@ -13,6 +13,7 @@ import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useWallet } from "../lib/walletContext";
 import { createDelivery, currentLedger } from "../lib/escrow";
+import { humanizeContractError } from "../lib/contractErrors";
 import { buildShareUrl } from "../lib/share";
 import { ENV } from "../lib/env";
 
@@ -80,7 +81,7 @@ export function SenderPage() {
     } catch (err) {
       setState({
         phase: "error",
-        message: err instanceof Error ? err.message : String(err),
+        message: humanizeContractError(err),
       });
     }
   }

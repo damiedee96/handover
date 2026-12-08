@@ -37,6 +37,7 @@ export interface Delivery {
   amount: bigint;
   pickupBps: number;
   expiryLedger: number;
+  createdLedger: number;
   status: DeliveryStatus;
   released: bigint;
 }
@@ -63,6 +64,7 @@ function parseDelivery(id: bigint, raw: unknown): Delivery {
     amount: BigInt(obj["amount"] as string | number),
     pickupBps: Number(obj["pickup_bps"]),
     expiryLedger: Number(obj["expiry_ledger"]),
+    createdLedger: Number(obj["created_ledger"]),
     status: obj["status"] as DeliveryStatus,
     released: BigInt(obj["released"] as string | number),
   };
@@ -174,9 +176,22 @@ export async function confirmReceipt(
   ]);
 }
 
+/** cancel – must be called by the sender while the delivery is Created. */
+export async function cancelDelivery(sender: string, id: bigint): Promise<void> {
+  await invoke(sender, "cancel", [nativeToScVal(id, { type: "u64" })]);
+}
+
 /** refund – must be called by the sender after expiry. */
 export async function refund(sender: string, id: bigint): Promise<void> {
   await invoke(sender, "refund", [nativeToScVal(id, { type: "u64" })]);
+}
+
+/** Extend a delivery's persistent storage lifetime; any wallet may call this. */
+export async function extendDeliveryTtl(
+  caller: string,
+  id: bigint,
+): Promise<void> {
+  await invoke(caller, "extend_ttl", [nativeToScVal(id, { type: "u64" })]);
 }
 
 /** get_delivery – read-only simulation, no wallet required. */
@@ -209,6 +224,87 @@ export async function getDelivery(id: bigint): Promise<Delivery> {
 
   const native = scValToNative(simResult.result.retval);
   return parseDelivery(id, native);
+}
+
+
+export interface DeliveryEvent {
+  name: "created" | "pickup" | "receipt" | "cancelled" | "refunded";
+  ledger: number;
+  ledgerClosedAt: string;
+  txHash: string;
+  amount?: string;
+}
+
+function toRecord(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object"
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function normalizedEventName(value: unknown): DeliveryEvent["name"] | null {
+  const name = String(value).toLowerCase().replace(/[^a-z]/g, "");
+  const names: Record<string, DeliveryEvent["name"]> = {
+    deliverycreated: "created",
+    pickupconfirmed: "pickup",
+    receiptconfirmed: "receipt",
+    deliverycancelled: "cancelled",
+    deliveryrefunded: "refunded",
+  };
+  return names[name] ?? null;
+}
+
+/** Fetch the delivery's contract events from its recorded creation ledger. */
+export async function getDeliveryEvents(
+  deliveryId: bigint,
+  createdLedger: number,
+): Promise<DeliveryEvent[]> {
+  const server = rpcServer();
+  const contractId = ENV.escrowContractId();
+  const filters: rpc.Api.EventFilter[] = [
+    { type: "contract", contractIds: [contractId] },
+  ];
+  const found: DeliveryEvent[] = [];
+  let cursor: string | undefined;
+
+  for (let page = 0; page < 10; page++) {
+    const response = await server.getEvents({
+      startLedger: createdLedger,
+      filters,
+      limit: 1_000,
+      ...(cursor ? { cursor } : {}),
+    });
+
+    for (const event of response.events) {
+      const topics = event.topic.map((topic) => scValToNative(topic));
+      const eventName = normalizedEventName(topics[0]);
+      if (!eventName) continue;
+
+      const payload = toRecord(scValToNative(event.value));
+      const eventId = payload["id"] ?? topics[1];
+      if (eventId === undefined || BigInt(String(eventId)) !== deliveryId) {
+        continue;
+      }
+
+      const amountValue =
+        payload["pickup_released"] ??
+        payload["remainder_released"] ??
+        payload["returned"];
+      found.push({
+        name: eventName,
+        ledger: event.ledger,
+        ledgerClosedAt: event.ledgerClosedAt,
+        txHash: event.txHash,
+        ...(amountValue === undefined ? {} : { amount: String(amountValue) }),
+      });
+    }
+
+    if (!response.cursor || response.cursor === cursor || response.events.length < 1_000) {
+      break;
+    }
+    cursor = response.cursor;
+  }
+
+  return found.sort((left, right) => left.ledger - right.ledger);
 }
 
 /** Fetch the current ledger sequence number from the RPC. */

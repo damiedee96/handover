@@ -1,11 +1,10 @@
 /**
  * Thin wrapper around the Freighter browser-extension API.
  *
- * Documentation: https://docs.freighter.app/docs/guide/usingFreighterBrowser
- *
  * The app never touches secret keys. All signing happens inside the extension.
  */
 import {
+  getNetwork,
   isConnected,
   requestAccess,
   getAddress,
@@ -29,6 +28,16 @@ export async function freighterInstalled(): Promise<boolean> {
   }
 }
 
+/** Return Freighter's selected network passphrase, or null if it cannot be read. */
+export async function freighterNetworkPassphrase(): Promise<string | null> {
+  try {
+    const result = await getNetwork();
+    return result.error ? null : result.networkPassphrase;
+  } catch {
+    return null;
+  }
+}
+
 /** Ask Freighter for the user's public key. Returns the address string. */
 export async function connectWallet(): Promise<string> {
   const accessResult = await requestAccess();
@@ -48,6 +57,13 @@ export async function signTx(
   unsignedXdr: string,
   signerAddress: string,
 ): Promise<string> {
+  const passphrase = await freighterNetworkPassphrase();
+  if (passphrase !== NETWORK_PASSPHRASE) {
+    throw new Error(
+      "Freighter is not using Stellar Testnet. Switch its network before signing.",
+    );
+  }
+
   const result = await signTransaction(unsignedXdr, {
     networkPassphrase: NETWORK_PASSPHRASE,
     address: signerAddress,

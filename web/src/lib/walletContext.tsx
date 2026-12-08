@@ -1,7 +1,3 @@
-/**
- * React context that holds the connected wallet address and provides
- * connect/disconnect helpers.
- */
 import React, {
   createContext,
   useCallback,
@@ -9,10 +5,24 @@ import React, {
   useEffect,
   useState,
 } from "react";
-import { connectWallet, freighterInstalled, WalletState } from "./wallet";
+import {
+  connectWallet,
+  freighterInstalled,
+  freighterNetworkPassphrase,
+  WalletState,
+} from "./wallet";
+import { NETWORK_PASSPHRASE } from "./env";
+
+export type WalletNetworkStatus =
+  | "unknown"
+  | "checking"
+  | "testnet"
+  | "mismatch"
+  | "unavailable";
 
 interface WalletContextValue {
   walletState: WalletState;
+  networkStatus: WalletNetworkStatus;
   connect: () => Promise<void>;
   disconnect: () => void;
 }
@@ -23,8 +33,9 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [walletState, setWalletState] = useState<WalletState>({
     status: "disconnected",
   });
+  const [networkStatus, setNetworkStatus] =
+    useState<WalletNetworkStatus>("unknown");
 
-  // Check for existing connection on mount.
   useEffect(() => {
     freighterInstalled().then((installed) => {
       if (!installed) {
@@ -39,10 +50,20 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 
   const connect = useCallback(async () => {
     setWalletState({ status: "connecting" });
+    setNetworkStatus("checking");
     try {
       const address = await connectWallet();
       setWalletState({ status: "connected", address });
+      const passphrase = await freighterNetworkPassphrase();
+      if (passphrase === null) {
+        setNetworkStatus("unavailable");
+      } else {
+        setNetworkStatus(
+          passphrase === NETWORK_PASSPHRASE ? "testnet" : "mismatch",
+        );
+      }
     } catch (err) {
+      setNetworkStatus("unknown");
       setWalletState({
         status: "error",
         message: err instanceof Error ? err.message : "Unknown error",
@@ -52,10 +73,13 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 
   const disconnect = useCallback(() => {
     setWalletState({ status: "disconnected" });
+    setNetworkStatus("unknown");
   }, []);
 
   return (
-    <WalletContext.Provider value={{ walletState, connect, disconnect }}>
+    <WalletContext.Provider
+      value={{ walletState, networkStatus, connect, disconnect }}
+    >
       {children}
     </WalletContext.Provider>
   );

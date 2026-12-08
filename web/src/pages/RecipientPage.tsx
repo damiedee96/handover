@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useWallet } from "../lib/walletContext";
 import { confirmReceipt, getDelivery, type Delivery } from "../lib/escrow";
+import { humanizeContractError } from "../lib/contractErrors";
 import { parseDeliveryIdFromQuery } from "../lib/share";
 import { StatusBadge } from "../components/StatusBadge";
 
@@ -49,7 +50,7 @@ export function RecipientPage() {
     } catch (err) {
       setState({
         phase: "error",
-        message: err instanceof Error ? err.message : String(err),
+        message: humanizeContractError(err),
       });
     }
   }
@@ -69,7 +70,7 @@ export function RecipientPage() {
     } catch (err) {
       setState({
         phase: "error",
-        message: err instanceof Error ? err.message : String(err),
+        message: humanizeContractError(err),
       });
     }
   }
