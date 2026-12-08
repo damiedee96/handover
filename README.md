@@ -63,9 +63,9 @@ cargo test
 
 ## Testnet deployment
 
-The repository includes [`scripts/deploy.sh`](scripts/deploy.sh) for building and deploying the contract. Deployment needs a configured Stellar CLI identity, the Stellar CLI, and Testnet network access. It writes the selected contract and token IDs to `web/.env`; do not commit that file.
+The repository includes [`scripts/deploy.sh`](scripts/deploy.sh) for building and deploying the contract to Testnet. It requires the Stellar CLI, the `wasm32v1-none` Rust target, a funded CLI identity, Testnet access, and `HANDOVER_TOKEN_CONTRACT_ID`. Set `STELLAR_IDENTITY` to the funded identity. The script writes the escrow and token IDs to `web/.env`; do not commit that file.
 
-The project has no recorded Testnet deployment yet. See [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md) for the deployment procedure and the record format. The web app is a static site with no server component. Hosting options and configuration are described there as well.
+There is no recorded Testnet deployment yet. The deploy commands and static-hosting instructions in [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md) are instructions only and have not been exercised against Testnet. [`scripts/handover-cli.sh`](scripts/handover-cli.sh) provides Testnet create, pickup, receipt, cancellation, refund, storage-extension, and inspection commands.
 
 ## Web app
 
