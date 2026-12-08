@@ -4,7 +4,7 @@ Handover is a Testnet-only prototype. The contract hardening, web status timelin
 
 ## Remaining work
 
-- Configure GitHub Pages, set the public Testnet contract and token variables, and publish the static web app after the pending `main` changes are pushed.
+- Enable GitHub Pages for the repository through its settings or a token with Pages-administration permission, then verify the live Status page against a real delivery and save hosted desktop and mobile screenshots. The workflow already embeds the public Testnet IDs and builds the SPA fallback.
 - Add local or Testnet integration tests that exercise contract and web behavior together.
 - Add Albedo and xBull support after selecting and validating a maintained wallet integration.
 - Add a multi-token selector to the sender UI.

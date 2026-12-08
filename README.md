@@ -2,7 +2,7 @@
 
 **Testnet contract:** [`CBO4KRO3PZITZRJZRUWFFFVUN2JU3DKQDCVPF5HX4Y2RXOHB6VBJHCXZ`](https://stellar.expert/explorer/testnet/contract/CBO4KRO3PZITZRJZRUWFFFVUN2JU3DKQDCVPF5HX4Y2RXOHB6VBJHCXZ). It uses the native XLM SAC `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`.
 
-**Live app:** Not deployed. GitHub Pages is not configured, so there is no live URL. The screenshots below show a local production preview querying real Testnet delivery 0. The preview browser had no Freighter extension, so it displays a wallet warning; the read-only status lookup and three-event timeline succeeded.
+**Live app:** Not deployed. The Pages build passed, but GitHub Pages is not enabled for the repository, so there is no live URL. The screenshots below show a local production preview querying real Testnet delivery 0. The preview browser had no Freighter extension, so it displays a wallet warning; the read-only status lookup and three-event timeline succeeded.
 
 ![Desktop local-preview status page for completed Testnet delivery 0](docs/screenshots/status-testnet-delivery-0-desktop.png)
 
@@ -41,7 +41,7 @@ web/                       React + Vite + TypeScript front-end
 scripts/                   Testnet deployment and command-line helpers
 docs/                      Design notes, deployment guide, and contributor issues
 .github/workflows/ci.yml   GitHub Actions CI
-.github/workflows/pages.yml GitHub Pages workflow; not yet deployed
+.github/workflows/pages.yml GitHub Pages workflow; build passes, repository site not enabled
 ```
 
 ## Contract
@@ -74,7 +74,7 @@ cargo test
 
 The repository includes [`scripts/deploy.sh`](scripts/deploy.sh) for building and deploying the contract to Testnet. It requires the Stellar CLI, the `wasm32v1-none` Rust target, a funded CLI identity, Testnet access, and `HANDOVER_TOKEN_CONTRACT_ID`. Set `STELLAR_IDENTITY` to the funded identity. The script writes the escrow and token IDs to `web/.env`; do not commit that file.
 
-The deployed contract ID and verified transaction records are in [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md). [`scripts/handover-cli.sh`](scripts/handover-cli.sh) provides Testnet create, pickup, receipt, cancellation, refund, storage-extension, and inspection commands. The local Pages workflow includes SPA fallback, but no public app URL is available yet.
+The deployed contract ID and verified transaction records are in [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md). [`scripts/handover-cli.sh`](scripts/handover-cli.sh) provides Testnet create, pickup, receipt, cancellation, refund, storage-extension, and inspection commands. The Pages workflow builds with public Testnet IDs and includes SPA fallback, but no public app URL is available because Pages is not enabled for the repository.
 
 ## Web app
 

@@ -6,7 +6,7 @@ The Handover escrow contract was deployed on Stellar Testnet on 2026-12-08. The 
 
 The deployed Wasm artifact is 10,639 bytes. Its SHA-256 is `1e12c82db16140170ad473cc17b0fa6ccac7f88959f9a3da2bd7d33d8e5cf67e`, matching the Wasm hash verified on-chain. The build used Rust 1.97.1 and Stellar CLI 30.0.1.
 
-The deployment source was local `main` at commit `0ffb8aa`, plus an uncommitted root `Cargo.toml` change removing the production `testutils` feature. The Wasm hash is verified, but this deployment does not correspond to a clean pushed commit. The repository has not yet been pushed with the follow-up workflow and documentation changes.
+The deployment used local `main` at original commit `0ffb8aa` plus a root `Cargo.toml` production-feature change that removed `testutils`. That source change is included in pushed commit `a71fea5`; no contract-source changes followed deployment. The deployed Wasm hash matches the recorded build hash.
 
 The verified deployment transactions are:
 
@@ -36,7 +36,9 @@ The four funded Testnet identities used public addresses only; no seed material 
 
 ## Static web app status
 
-The Pages workflow is in `.github/workflows/pages.yml` and uses `/handover/` as its base path, validates the public Testnet contract and token IDs, and copies `index.html` to `404.html` for SPA fallback. GitHub Pages is not configured for the repository; the Pages API returned 404. There is no live app URL.
+The Pages workflow is in `.github/workflows/pages.yml`. It embeds the public Testnet contract and token IDs, builds with `/handover/` as its base path, and copies `index.html` to `404.html` for SPA fallback. The build and artifact-upload job passed in [Actions run 48189559725](https://github.com/damiedee96/handover/actions/runs/48189559725), but the deployment job failed with `HttpError: Not Found`. `gh api repos/damiedee96/handover/pages` also returned 404. GitHub Pages is not enabled for the repository, so there is no live app URL.
+
+Creating the Pages site through `gh api --method POST repos/damiedee96/handover/pages -f build_type=workflow` returned 403, `Resource not accessible by integration`. GitHub's [configure-pages action metadata](https://github.com/actions/configure-pages/blob/main/action.yml) states that enabling Pages requires a token other than `GITHUB_TOKEN`. Browser sign-in was unavailable, so Pages could not be enabled.
 
 The local production preview was built with the verified Testnet contract and token IDs. Its Status page loaded delivery 0 and displayed the completed contract event timeline. Desktop and mobile captures are in [`screenshots/status-testnet-delivery-0-desktop.png`](screenshots/status-testnet-delivery-0-desktop.png) and [`screenshots/status-testnet-delivery-0-mobile.png`](screenshots/status-testnet-delivery-0-mobile.png). They show a local preview, not a hosted site. The preview browser had no Freighter extension, so it showed a wallet warning; read-only status lookup succeeded.
 

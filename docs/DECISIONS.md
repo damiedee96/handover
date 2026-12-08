@@ -46,3 +46,5 @@ Token amounts are stored as `i128` in the contract using the token's smallest un
 ## Network configuration
 
 The RPC URL, escrow contract address, and token address come from `VITE_*` environment variables. `web/.env.example` documents the Testnet settings. Real environment values and secret keys must not be committed.
+
+The GitHub Pages workflow sets the public Testnet contract and token IDs directly because the current GitHub integration cannot create repository Actions variables. These contract addresses are public values, not secrets. The repository Pages site still requires an owner-authorized enablement step.

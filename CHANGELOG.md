@@ -9,4 +9,4 @@
 - Updated dependency pins and resolved npm audit findings; both production-only and full audits report zero vulnerabilities.
 - Added contributor guidance, issue forms, a pull-request template, six triage labels, and twenty GitHub issues.
 
-The Pages workflow is prepared, but the static app has not been published. The GitHub release has not yet been created.
+The `v0.1.0` GitHub release is published. The Pages workflow builds and uploads a SPA artifact, but public hosting is not configured because the repository Pages site is not enabled.
