@@ -1,75 +1,35 @@
 # Limitations
 
-This document describes known limitations and trust assumptions. Read it
-before using Handover in any context beyond personal experimentation on
-Testnet.
-
----
+This document describes known limitations and trust assumptions. Handover is for experimentation on Stellar Testnet only.
 
 ## Testnet only
 
-The contract and web app are configured for Stellar Testnet. The app enforces
-this at startup: if `VITE_STELLAR_NETWORK` is not `TESTNET` the app refuses to
-run. Testnet tokens have no real-world value. **Do not deploy this contract to
-Mainnet or use it to hold real funds.**
-
----
+The contract and web app support Stellar Testnet. The app rejects a non-Testnet configuration. Testnet tokens have no real-world value. Do not deploy this contract to Mainnet or use it to hold real funds.
 
 ## Not audited
 
-This code has not been reviewed by an independent security researcher. There
-may be bugs in the contract logic, the secret-handling code, or the
-transaction-building code. Use at your own risk.
+The code has not been reviewed by an independent security researcher. Bugs may remain in the contract logic, token integration, wallet signing, or transaction construction.
 
----
+## Persistent storage and TTL
 
-## TTL and storage restore
-
-Soroban persistent storage entries expire if their TTL is not extended. The
-contract bumps the TTL of each delivery record and the counter on every write,
-targeting ~30 days. If no activity occurs within that window the entry
-becomes "archived" and must be restored using the Stellar network's
-`RestoreFootprintOp` before it can be accessed again. The web app does not
-implement restore; you would need to use the Stellar CLI.
-
----
+The contract initially extends each delivery record to at least the larger of 30 days or the remaining expiry window plus a one-day refund margin. Anyone can call `extend_ttl` while the record remains available. The requested TTL cannot exceed the network's configured maximum entry TTL, so `create_delivery` rejects expiries that do not fit. The web app does not implement `RestoreFootprintOp`; expired entries require a manual restore transaction using Stellar tooling.
 
 ## Recipient key trust
 
-The protocol requires the recipient to have a funded Stellar account and the
-Freighter wallet extension. If the recipient loses access to their private key
-before calling `confirm_receipt`, the courier cannot be paid and the sender's
-only recourse is to wait for expiry and refund. There is no key-recovery
-mechanism on-chain.
-
----
+The recipient needs a funded Stellar account and access to their wallet to call `confirm_receipt`. If they lose their key before confirming, the courier cannot be paid the remainder. The sender can recover unreleased funds after expiry. There is no on-chain key recovery.
 
 ## Token trust
 
-The contract works with any SEP-41-compatible token. The token contract itself
-is trusted: a malicious token could block transfers, manipulate balances, or
-revert in unexpected ways. Only use tokens whose contracts you trust.
-
----
+The contract accepts a token contract address. The token contract must follow the expected token interface and transfer semantics. A malicious or faulty token may block transfers or revert calls. Use only Testnet tokens whose contracts you trust.
 
 ## Ledger-based expiry
 
-Expiry is measured in ledger sequence numbers, not wall-clock time. Stellar
-targets ~5 seconds per ledger, but this is not guaranteed. Expiry in "days"
-shown in the UI is an approximation based on 17,280 ledgers per day.
+Expiry is measured in ledger sequence numbers, not wall-clock time. The web app's date is an estimate based on five seconds per ledger and will differ from actual network timing.
 
----
+## Recipient authorization
 
-## Secret known to the sender
-
-Delivery completion no longer relies on a bearer secret. Completion requires
-the recipient's on-chain signature via `confirm_receipt`. The sender cannot
-trigger completion on the recipient's behalf.
-
----
+Completion requires the recipient's on-chain authorization through `confirm_receipt`. The sender and courier cannot substitute for the recipient's signature.
 
 ## No dispute resolution
 
-The contract has no arbitration mechanism. If the courier and recipient
-disagree about whether handoff occurred, there is no on-chain recourse beyond
-waiting for expiry and refunding.
+The contract has no arbitration mechanism. If the courier and recipient disagree about handoff, there is no on-chain dispute process. The sender can recover unreleased funds after expiry.

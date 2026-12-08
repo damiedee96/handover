@@ -12,6 +12,8 @@ pub enum Status {
     Completed,
     /// Refunded to sender after expiry.
     Refunded,
+    /// Cancelled by the sender before pickup.
+    Cancelled,
 }
 
 /// On-chain record for a single delivery.
@@ -32,13 +34,13 @@ pub struct Delivery {
     pub pickup_bps: u32,
     /// Ledger sequence after which the sender may refund.
     pub expiry_ledger: u32,
+    /// Ledger sequence where the delivery was created.
+    pub created_ledger: u32,
     /// Current lifecycle state.
     pub status: Status,
-    /// Amount already released so far.
+    /// Amount already released to the courier.
     pub released: i128,
 }
-
-// ─── Contract events ─────────────────────────────────────────────────────────
 
 /// Emitted when a delivery is created and funded.
 #[contractevent]
@@ -64,6 +66,13 @@ pub struct ReceiptConfirmed {
     pub remainder_released: i128,
 }
 
+/// Emitted when the sender cancels a delivery before pickup.
+#[contractevent]
+pub struct DeliveryCancelled {
+    pub id: u64,
+    pub returned: i128,
+}
+
 /// Emitted when the sender reclaims funds after expiry.
 #[contractevent]
 pub struct DeliveryRefunded {
@@ -71,7 +80,6 @@ pub struct DeliveryRefunded {
     pub returned: i128,
 }
 
-/// Emit a `DeliveryCreated` event.
 pub fn emit_created(
     env: &Env,
     id: u64,
@@ -89,7 +97,6 @@ pub fn emit_created(
     });
 }
 
-/// Emit a `PickupConfirmed` event.
 pub fn emit_pickup(env: &Env, id: u64, pickup_released: i128) {
     env.events().publish_event(&PickupConfirmed {
         id,
@@ -97,7 +104,6 @@ pub fn emit_pickup(env: &Env, id: u64, pickup_released: i128) {
     });
 }
 
-/// Emit a `ReceiptConfirmed` event.
 pub fn emit_receipt(env: &Env, id: u64, remainder_released: i128) {
     env.events().publish_event(&ReceiptConfirmed {
         id,
@@ -105,7 +111,11 @@ pub fn emit_receipt(env: &Env, id: u64, remainder_released: i128) {
     });
 }
 
-/// Emit a `DeliveryRefunded` event.
+pub fn emit_cancelled(env: &Env, id: u64, returned: i128) {
+    env.events()
+        .publish_event(&DeliveryCancelled { id, returned });
+}
+
 pub fn emit_refunded(env: &Env, id: u64, returned: i128) {
     env.events()
         .publish_event(&DeliveryRefunded { id, returned });

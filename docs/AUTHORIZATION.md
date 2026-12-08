@@ -1,88 +1,47 @@
-# Authorization — who can call what
+# Authorization and contract operations
 
-This document describes, in plain language, which account is allowed to call
-each contract function and what happens if the wrong account tries.
+This document describes the signer requirements, state guards, and effects of each public contract function.
 
----
+## `create_delivery`
 
-## create_delivery
+The sender signs the transaction. The sender, courier, and recipient must be three different accounts. The contract checks the amount, pickup fraction, and expiry before transferring the selected token amount into escrow. A successful call stores the delivery and emits `DeliveryCreated`.
 
-**Who:** The **sender** — the account that will pay for the delivery.
+## `confirm_pickup`
 
-The sender's address is passed as the first argument. The contract calls
-`sender.require_auth()` before transferring tokens. If the transaction is not
-signed by the sender, the call is rejected before any tokens move.
+The courier signs the transaction. The delivery must be in `Created` state and the current ledger must not be after `expiry_ledger`. The contract releases the configured pickup fraction, changes the state to `PickedUp`, and emits `PickupConfirmed`.
 
----
+## `confirm_receipt`
 
-## confirm_pickup
+The recipient signs the transaction after receiving the parcel. The delivery must be in `PickedUp` state and the current ledger must not be after `expiry_ledger`. The contract releases the remaining escrow to the courier, changes the state to `Completed`, and emits `ReceiptConfirmed`. A courier cannot authorize this call using only their own account.
 
-**Who:** The **courier** — the account recorded in the delivery.
+## `cancel`
 
-The courier's address is stored in the delivery record at creation time. The
-contract calls `courier.require_auth()`. Nobody else (not even the sender or
-recipient) can call this function.
+The sender signs the transaction. Cancellation is allowed only while the delivery is `Created`, before any pickup release. The contract returns the unreleased amount to the sender, changes the state to `Cancelled`, and emits `DeliveryCancelled`. A cancelled delivery cannot later be refunded.
 
-Additional guard: if the current ledger sequence is past `expiry_ledger`, the
-call is also rejected, even if the courier's auth is valid.
+## `refund`
 
----
+The sender signs the transaction after `expiry_ledger` has passed. The delivery must not be `Completed`, `Refunded`, or `Cancelled`. The contract returns the unreleased amount to the sender, changes the state to `Refunded`, and emits `DeliveryRefunded`. Any pickup share already paid to the courier remains released.
 
-## confirm_receipt
+## `extend_ttl`
 
-**Who:** The **recipient** — the account that receives the parcel.
+Anyone may submit this call. It does not move tokens or require a particular signer. The caller still needs a Stellar account and transaction signature to pay for the invocation. The contract extends the persistent delivery record to cover its expiry and the refund margin, subject to the network's maximum entry TTL.
 
-The recipient's address is stored in the delivery record at creation time. The
-contract calls `recipient.require_auth()`. The courier **cannot** call this
-function. This is the primary security guarantee of the protocol: the courier
-can collect their pickup fraction (via `confirm_pickup`) but cannot release
-the remainder to themselves without the recipient's signature.
+## `get_delivery`
 
-Additional guard: the current ledger must not be past `expiry_ledger`.
+Anyone may read the delivery record. This operation does not require authorization and does not change state.
 
----
+## Function summary
 
-## refund
+| Function | Required signer | State and argument guards |
+|---|---|---|
+| `create_delivery` | Sender | Parties distinct; amount > 0; pickup_bps ≤ 5000; expiry in the future and within TTL capacity |
+| `confirm_pickup` | Courier | State `Created`; current ledger ≤ expiry |
+| `confirm_receipt` | Recipient | State `PickedUp`; current ledger ≤ expiry |
+| `cancel` | Sender | State `Created` |
+| `refund` | Sender | Current ledger > expiry; state `Created` or `PickedUp` |
+| `extend_ttl` | Any transaction signer | Delivery exists |
+| `get_delivery` | None | Delivery exists |
 
-**Who:** The **sender** — the account that created the delivery.
+## Error discriminants
 
-The sender calls this after `expiry_ledger` has passed. The contract calls
-`sender.require_auth()`. The call is rejected if the ledger is still at or
-before `expiry_ledger`, or if the delivery is already `Completed` or
-`Refunded`.
-
----
-
-## get_delivery
-
-**Who:** Anyone.
-
-Read-only simulation. No auth required. No state changes.
-
----
-
-## Summary table
-
-| Function         | Required signer | Extra guard |
-|------------------|-----------------|-------------|
-| create_delivery  | sender          | amount > 0, pickup_bps ≤ 5000, expiry > now |
-| confirm_pickup   | courier         | status == Created, ledger ≤ expiry |
-| confirm_receipt  | recipient       | status == PickedUp, ledger ≤ expiry |
-| refund           | sender          | ledger > expiry, status ∈ {Created, PickedUp} |
-| get_delivery     | —               | — |
-
----
-
-## Why the courier cannot complete the delivery alone
-
-This is the fix for CVE-2026-001. See [`docs/SECURITY_NOTES.md`](SECURITY_NOTES.md).
-
-In the old design a `complete_delivery(secret)` function existed that only
-required the courier's auth plus a bearer secret. Any party who held the
-secret — including a courier who intercepted it — could call it immediately
-after pickup.
-
-In the new design, `confirm_receipt` requires the recipient's signature.
-The recipient's private key is never shared with the courier. A courier who
-calls `confirm_pickup` and then attempts `confirm_receipt` with only their own
-key will be rejected.
+The contract exposes `NotFound` (1), `InvalidPickupBps` (2), `InvalidExpiry` (3), `InvalidState` (5), `NotExpired` (7), `InvalidAmount` (8), `DuplicateParty` (9), `Overflow` (10), and `Expired` (11). Discriminant 6 remains retired and must not be reused. Authorization failures are enforced by Soroban `require_auth` and are not represented by `Error::Unauthorised`.

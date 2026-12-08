@@ -3,12 +3,21 @@ use soroban_sdk::{contract, contractimpl, token, Address, Env};
 use crate::{
     error::Error,
     storage,
-    types::{emit_created, emit_pickup, emit_receipt, emit_refunded, Delivery, Status},
+    types::{
+        emit_cancelled, emit_created, emit_pickup, emit_receipt, emit_refunded, Delivery, Status,
+    },
 };
 
 /// Transfer `amount` of `token` from `from` to `to`.
 fn transfer(env: &Env, token: &Address, from: &Address, to: &Address, amount: i128) {
     token::Client::new(env, token).transfer(from, to, &amount);
+}
+
+pub(crate) fn checked_pickup_amount(amount: u128, pickup_bps: u32) -> Result<i128, Error> {
+    let numerator = amount
+        .checked_mul(pickup_bps as u128)
+        .ok_or(Error::Overflow)?;
+    i128::try_from(numerator / 10_000).map_err(|_| Error::Overflow)
 }
 
 #[contract]
@@ -18,9 +27,7 @@ pub struct EscrowContract;
 impl EscrowContract {
     /// Create a new delivery and lock `amount` tokens in the contract.
     ///
-    /// `recipient` is the person who will receive the parcel and must call
-    /// `confirm_receipt` to release the remainder to the courier.
-    ///
+    /// The recipient must call `confirm_receipt` to release the remainder.
     /// Returns the numeric delivery id.
     #[allow(clippy::too_many_arguments)]
     pub fn create_delivery(
@@ -33,13 +40,18 @@ impl EscrowContract {
         pickup_bps: u32,
         expiry_ledger: u32,
     ) -> Result<u64, Error> {
+        if sender == courier || sender == recipient || courier == recipient {
+            return Err(Error::DuplicateParty);
+        }
         if amount <= 0 {
             return Err(Error::InvalidAmount);
         }
         if pickup_bps > 5_000 {
             return Err(Error::InvalidPickupBps);
         }
-        if expiry_ledger <= env.ledger().sequence() {
+        if expiry_ledger <= env.ledger().sequence()
+            || !storage::expiry_fits_ttl(&env, expiry_ledger)
+        {
             return Err(Error::InvalidExpiry);
         }
 
@@ -62,6 +74,7 @@ impl EscrowContract {
             amount,
             pickup_bps,
             expiry_ledger,
+            created_ledger: env.ledger().sequence(),
             status: Status::Created,
             released: 0,
         };
@@ -72,9 +85,7 @@ impl EscrowContract {
     }
 
     /// Called by the courier once they physically collect the parcel.
-    ///
     /// Releases `pickup_bps / 10_000 * amount` tokens to the courier.
-    /// Rejected if the delivery has already expired.
     pub fn confirm_pickup(env: Env, id: u64) -> Result<(), Error> {
         let mut delivery = storage::load_delivery(&env, id).ok_or(Error::NotFound)?;
 
@@ -83,17 +94,11 @@ impl EscrowContract {
         if delivery.status != Status::Created {
             return Err(Error::InvalidState);
         }
-
-        // Reject pickup after the delivery window has closed.
         if env.ledger().sequence() > delivery.expiry_ledger {
-            return Err(Error::InvalidState);
+            return Err(Error::Expired);
         }
 
-        let pickup_amount = (delivery.amount as u128)
-            .checked_mul(delivery.pickup_bps as u128)
-            .unwrap_or(0)
-            / 10_000;
-        let pickup_amount = pickup_amount as i128;
+        let pickup_amount = checked_pickup_amount(delivery.amount as u128, delivery.pickup_bps)?;
 
         if pickup_amount > 0 {
             transfer(
@@ -113,27 +118,18 @@ impl EscrowContract {
         Ok(())
     }
 
-    /// Called by the RECIPIENT after the parcel is physically in their hands.
-    ///
-    /// Requires the recipient's authorization.  Releases the remaining balance
-    /// to the courier.  Only valid when status is PickedUp and before expiry.
-    ///
-    /// Security note: this separates the ability to trigger payment (recipient)
-    /// from the ability to receive payment (courier).  The courier alone cannot
-    /// call this function and therefore cannot steal the escrow by calling
-    /// confirm_pickup followed immediately by confirm_receipt.
+    /// Called by the recipient after the parcel is physically in their hands.
+    /// Requires recipient authorization and releases the remaining escrow to the courier.
     pub fn confirm_receipt(env: Env, id: u64) -> Result<(), Error> {
         let mut delivery = storage::load_delivery(&env, id).ok_or(Error::NotFound)?;
 
-        // Only the recipient may confirm receipt.
         delivery.recipient.require_auth();
 
         if delivery.status != Status::PickedUp {
             return Err(Error::InvalidState);
         }
-
         if env.ledger().sequence() > delivery.expiry_ledger {
-            return Err(Error::InvalidState);
+            return Err(Error::Expired);
         }
 
         let remaining = delivery.amount - delivery.released;
@@ -155,7 +151,33 @@ impl EscrowContract {
         Ok(())
     }
 
-    /// Called by the sender after `expiry_ledger` to reclaim unreleased funds.
+    /// Return the full escrow to the sender before the courier confirms pickup.
+    pub fn cancel(env: Env, id: u64) -> Result<(), Error> {
+        let mut delivery = storage::load_delivery(&env, id).ok_or(Error::NotFound)?;
+
+        delivery.sender.require_auth();
+        if delivery.status != Status::Created {
+            return Err(Error::InvalidState);
+        }
+
+        let remaining = delivery.amount - delivery.released;
+        if remaining > 0 {
+            transfer(
+                &env,
+                &delivery.token,
+                &env.current_contract_address(),
+                &delivery.sender,
+                remaining,
+            );
+        }
+
+        delivery.status = Status::Cancelled;
+        storage::save_delivery(&env, id, &delivery);
+        emit_cancelled(&env, id, remaining);
+        Ok(())
+    }
+
+    /// Reclaim unreleased funds after `expiry_ledger` has passed.
     pub fn refund(env: Env, id: u64) -> Result<(), Error> {
         let mut delivery = storage::load_delivery(&env, id).ok_or(Error::NotFound)?;
 
@@ -164,8 +186,10 @@ impl EscrowContract {
         if env.ledger().sequence() <= delivery.expiry_ledger {
             return Err(Error::NotExpired);
         }
-
-        if delivery.status == Status::Completed || delivery.status == Status::Refunded {
+        if delivery.status == Status::Completed
+            || delivery.status == Status::Refunded
+            || delivery.status == Status::Cancelled
+        {
             return Err(Error::InvalidState);
         }
 
@@ -187,8 +211,26 @@ impl EscrowContract {
         Ok(())
     }
 
+    /// Extend the persistent storage lifetime of a delivery. Anyone may call this.
+    pub fn extend_ttl(env: Env, id: u64) -> Result<(), Error> {
+        let delivery = storage::load_delivery(&env, id).ok_or(Error::NotFound)?;
+        storage::extend_delivery_ttl(&env, id, delivery.expiry_ledger);
+        Ok(())
+    }
+
     /// Read the delivery record.
     pub fn get_delivery(env: Env, id: u64) -> Result<Delivery, Error> {
         storage::load_delivery(&env, id).ok_or(Error::NotFound)
+    }
+}
+
+#[cfg(test)]
+mod math_tests {
+    use super::checked_pickup_amount;
+    use crate::Error;
+
+    #[test]
+    fn pickup_multiplication_overflow_returns_contract_error() {
+        assert_eq!(checked_pickup_amount(u128::MAX, 2), Err(Error::Overflow));
     }
 }

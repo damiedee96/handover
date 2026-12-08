@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use soroban_sdk::{
-    testutils::{Address as _, Events as _, Ledger, LedgerInfo},
+    testutils::{storage::Persistent as _, Address as _, Events as _, Ledger, LedgerInfo},
     token::{Client as TokenClient, StellarAssetClient},
     Address, Env,
 };
@@ -9,6 +9,7 @@ use soroban_sdk::{
 use crate::{
     contract::{EscrowContract, EscrowContractClient},
     error::Error,
+    storage::DataKey,
     types::Status,
 };
 
@@ -286,7 +287,7 @@ fn test_receipt_after_expiry() {
     s.advance(101); // past expiry
 
     let result = s.client().try_confirm_receipt(&id);
-    assert_eq!(result, Err(Ok(Error::InvalidState)));
+    assert_eq!(result, Err(Ok(Error::Expired)));
 }
 
 // ---------------------------------------------------------------------------
@@ -300,7 +301,7 @@ fn test_pickup_after_expiry_rejected() {
     s.advance(101);
 
     let result = s.client().try_confirm_pickup(&id);
-    assert_eq!(result, Err(Ok(Error::InvalidState)));
+    assert_eq!(result, Err(Ok(Error::Expired)));
 }
 
 // ---------------------------------------------------------------------------
@@ -726,4 +727,179 @@ fn test_event_refunded() {
     s.advance(101);
     s.client().refund(&id);
     assert!(event_count(&s.env) > 0, "expected event after refund");
+}
+
+fn assert_default_delivery_conservation(s: &Setup) {
+    let sender_returned = s.token_balance(&s.sender) - 900_000;
+    let released_to_courier = s.token_balance(&s.courier);
+    let escrow_remaining = s.token_balance(&s.contract);
+    assert_eq!(
+        sender_returned + released_to_courier + escrow_remaining,
+        100_000
+    );
+}
+
+#[test]
+fn test_each_duplicate_party_pair_is_rejected() {
+    let s = Setup::new();
+    let expiry = s.expiry();
+    let result = s.client().try_create_delivery(
+        &s.sender,
+        &s.sender,
+        &s.recipient,
+        &s.token,
+        &100_000,
+        &0,
+        &expiry,
+    );
+    assert_eq!(result, Err(Ok(Error::DuplicateParty)));
+
+    let result = s.client().try_create_delivery(
+        &s.sender, &s.courier, &s.sender, &s.token, &100_000, &0, &expiry,
+    );
+    assert_eq!(result, Err(Ok(Error::DuplicateParty)));
+
+    let result = s.client().try_create_delivery(
+        &s.sender, &s.courier, &s.courier, &s.token, &100_000, &0, &expiry,
+    );
+    assert_eq!(result, Err(Ok(Error::DuplicateParty)));
+    assert_eq!(s.token_balance(&s.sender), 1_000_000);
+}
+
+#[test]
+fn test_cancel_created_delivery_returns_full_escrow_and_emits_event() {
+    let s = Setup::new();
+    let id = create_default(&s, 2000);
+
+    assert_default_delivery_conservation(&s);
+    s.client().cancel(&id);
+    assert!(event_count(&s.env) > 0);
+
+    let delivery = s.client().get_delivery(&id);
+    assert_eq!(delivery.status, Status::Cancelled);
+    assert_eq!(s.token_balance(&s.sender), 1_000_000);
+    assert_eq!(s.token_balance(&s.contract), 0);
+    assert_default_delivery_conservation(&s);
+}
+
+#[test]
+fn test_cancel_after_pickup_is_rejected() {
+    let s = Setup::new();
+    let id = create_default(&s, 2000);
+    s.client().confirm_pickup(&id);
+
+    let result = s.client().try_cancel(&id);
+    assert_eq!(result, Err(Ok(Error::InvalidState)));
+    assert_eq!(s.token_balance(&s.courier), 20_000);
+    assert_eq!(s.token_balance(&s.contract), 80_000);
+    assert_default_delivery_conservation(&s);
+}
+
+#[test]
+fn test_cancelled_delivery_cannot_be_refunded() {
+    let s = Setup::new();
+    let id = create_default(&s, 0);
+    s.client().cancel(&id);
+    s.advance(101);
+
+    let result = s.client().try_refund(&id);
+    assert_eq!(result, Err(Ok(Error::InvalidState)));
+}
+
+#[test]
+fn test_persistent_ttl_covers_expiry_margin_and_can_be_extended_by_anyone() {
+    let s = Setup::new();
+    let id = create_default(&s, 0);
+    let expiry = s.client().get_delivery(&id).expiry_ledger;
+    let data_key = DataKey::Delivery(id);
+    let ttl = s.env.as_contract(&s.contract, || {
+        s.env.storage().persistent().get_ttl(&data_key)
+    });
+    assert!(ttl >= expiry - s.env.ledger().sequence() + 17_280);
+
+    // Move near the entry's 30-day TTL limit while keeping the record alive.
+    s.advance(501_200);
+    let short_ttl = s.env.as_contract(&s.contract, || {
+        s.env.storage().persistent().get_ttl(&data_key)
+    });
+    assert!(short_ttl < 17_280);
+
+    // No auth is required for extending storage; the entry is readable afterward.
+    s.client().extend_ttl(&id);
+    let extended_ttl = s.env.as_contract(&s.contract, || {
+        s.env.storage().persistent().get_ttl(&data_key)
+    });
+    assert!(extended_ttl > short_ttl);
+    assert_eq!(s.client().get_delivery(&id).status, Status::Created);
+}
+
+#[test]
+fn test_balance_conservation_across_completed_refunded_and_cancelled_paths() {
+    let complete = Setup::new();
+    let complete_id = create_default(&complete, 1500);
+    assert_default_delivery_conservation(&complete);
+    complete.client().confirm_pickup(&complete_id);
+    assert_default_delivery_conservation(&complete);
+    complete.client().confirm_receipt(&complete_id);
+    assert_default_delivery_conservation(&complete);
+
+    let refunded = Setup::new();
+    let refund_id = create_default(&refunded, 3000);
+    refunded.client().confirm_pickup(&refund_id);
+    assert_default_delivery_conservation(&refunded);
+    refunded.advance(101);
+    refunded.client().refund(&refund_id);
+    assert_default_delivery_conservation(&refunded);
+
+    let cancelled = Setup::new();
+    let cancel_id = create_default(&cancelled, 2000);
+    assert_default_delivery_conservation(&cancelled);
+    cancelled.client().cancel(&cancel_id);
+    assert_default_delivery_conservation(&cancelled);
+}
+
+#[test]
+fn test_delivery_expiry_must_fit_network_ttl_capacity() {
+    let s = Setup::new();
+    let too_far = s.env.ledger().sequence() + s.env.storage().max_ttl();
+    let result = s.client().try_create_delivery(
+        &s.sender,
+        &s.courier,
+        &s.recipient,
+        &s.token,
+        &100_000,
+        &0,
+        &too_far,
+    );
+    assert_eq!(result, Err(Ok(Error::InvalidExpiry)));
+}
+
+#[test]
+fn test_delivery_records_creation_ledger() {
+    let s = Setup::new();
+    let current = s.env.ledger().sequence();
+    let id = create_default(&s, 0);
+    assert_eq!(s.client().get_delivery(&id).created_ledger, current);
+}
+
+#[test]
+fn test_cancel_requires_sender_authorization() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let sender = Address::generate(&env);
+    let courier = Address::generate(&env);
+    let recipient = Address::generate(&env);
+    let token_admin = Address::generate(&env);
+    let token = env
+        .register_stellar_asset_contract_v2(token_admin)
+        .address();
+    StellarAssetClient::new(&env, &token).mint(&sender, &1_000_000);
+    let contract = env.register(EscrowContract, ());
+    let client = EscrowContractClient::new(&env, &contract);
+    let expiry = env.ledger().sequence() + 100;
+    let id = client.create_delivery(&sender, &courier, &recipient, &token, &100_000, &0, &expiry);
+
+    env.mock_auths(&[]);
+    assert!(client.try_cancel(&id).is_err());
+    assert_eq!(TokenClient::new(&env, &token).balance(&contract), 100_000);
 }
