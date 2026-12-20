@@ -15,7 +15,7 @@ The verified deployment transactions are:
 
 ## Testnet lifecycle verification
 
-Horizon confirmed successful results for all nine lifecycle transactions. Contract readback confirmed all four recorded states. The web Status page independently read delivery 0 and rendered its three-event timeline.
+Horizon confirmed successful results for all nine lifecycle transactions. Contract readback confirmed all four recorded states. The web Status page independently read delivery 0 and rendered its three-event timeline. Event-history gaps and RPC lookup failures are documented under [RPC event history on the Status page](LIMITATIONS.md#rpc-event-history-on-the-status-page); they do not change on-chain delivery state.
 
 Delivery 0 completed. It contains 1.0000000 XLM. The sender created it at ledger 6149412 with transaction [`a7f6bdf79e606cb37d7a07f71aa56666a88398f299cc7d741005b0ffdd64acd7`](https://stellar.expert/explorer/testnet/tx/a7f6bdf79e606cb37d7a07f71aa56666a88398f299cc7d741005b0ffdd64acd7). The courier confirmed pickup at ledger 6149416 with transaction [`23a74884c2ec2bd7856f48fde654e2a4aacfbef7a8759443bb9061d9130d4fd0`](https://stellar.expert/explorer/testnet/tx/23a74884c2ec2bd7856f48fde654e2a4aacfbef7a8759443bb9061d9130d4fd0). The recipient confirmed receipt at ledger 6149419 with transaction [`c8701b06a844c9eec74ef4425ba031805d8246919c0b58793cc38ed95f5d2136`](https://stellar.expert/explorer/testnet/tx/c8701b06a844c9eec74ef4425ba031805d8246919c0b58793cc38ed95f5d2136). Readback showed `Completed`, with 0.2000000 XLM released at pickup and 0.8000000 XLM released after receipt.
 

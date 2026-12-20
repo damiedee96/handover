@@ -33,3 +33,13 @@ Completion requires the recipient's on-chain authorization through `confirm_rece
 ## No dispute resolution
 
 The contract has no arbitration mechanism. If the courier and recipient disagree about handoff, there is no on-chain dispute process. The sender can recover unreleased funds after expiry.
+
+## RPC event history on the Status page
+
+The Status page loads on-chain delivery state with a contract read, then separately asks the configured Soroban RPC service for matching contract events to build the event timeline. Those two paths are independent.
+
+- A gap or failure in event history does **not** change on-chain delivery state. Cancel, refund, and extend still use the contract read; missing timeline rows never imply that a delivery failed.
+- How far back events are available depends on the configured RPC service's retention window. Self-hosted nodes and third-party providers differ, so the app does not assume a fixed retention period. A node behind a lagging RPC may also show a timeline that stops short of the network head even when delivery succeeded on-chain.
+- When the event lookup rejects, the Status page still shows the delivery and inserts a warning under **Event timeline** that begins with `Event history unavailable:` (plus the humanized RPC error). The timeline list is empty in that case. When the lookup succeeds but returns no matching events, the page shows the hint `No matching contract events were returned.` without that warning.
+
+See also the verified Status-page checks in [`DEPLOYMENTS.md`](DEPLOYMENTS.md#testnet-lifecycle-verification).
